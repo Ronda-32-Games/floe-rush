@@ -26,7 +26,7 @@ Branch: `feat/floe-rush` (new local repo `floe-rush`, no remote). Delivery: `ask
 | T5 | S5, S6 | inline | done | 72/72; browser play, crash -3 s, result, ?selftest PASS; docs/art/2026-12-17-first-build.jpg |
 | T6 | S10 | inline | done | general shapes in rules, generator, renderer; 2 new tests; capture big-animals.jpg |
 | T7 | S11 | inline | done | A minor glass-bell loop, 100 BPM |
-| T8 | S7 | inline | in progress | GitHub repo (authorized L7) |
+| T8 | S7 | inline | done | github.com/Ronda-32-Games/floe-rush, Pages live; Worker skipped: no CLOUDFLARE_API_TOKEN secret visible to the repo |
 
 ## Log
 
