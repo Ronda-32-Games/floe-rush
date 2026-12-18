@@ -27,6 +27,7 @@ Branch: `feat/floe-rush` (new local repo `floe-rush`, no remote). Delivery: `ask
 | T6 | S10 | inline | done | general shapes in rules, generator, renderer; 2 new tests; capture big-animals.jpg |
 | T7 | S11 | inline | done | A minor glass-bell loop, 100 BPM |
 | T8 | S7 | inline | done | github.com/Ronda-32-Games/floe-rush, Pages live; Worker skipped: no CLOUDFLARE_API_TOKEN secret visible to the repo |
+| T9 | S7 | inline | done | BotFather /newapp on @ronda32games_bot, short name floerush, photo share-card.jpg, opens in Telegram Web |
 
 ## Log
 
