@@ -49,8 +49,8 @@ test('S3: same seed, same floes; another seed differs', () => {
 test('S1: a clear path dives and scores; a seal scores 20', () => {
   const s = newGame(1, RULES, true);
   setFloe(s, 5, [
-    { id: 90, kind: 'penguin', x: 2, y: 2, dir: 1, len: 1 },
-    { id: 91, kind: 'seal', x: 0, y: 0, dir: 0, len: 2 },
+    { id: 90, kind: 'penguin', x: 2, y: 2, dir: 1 },
+    { id: 91, kind: 'seal', x: 0, y: 0, dir: 0 },
   ]);
   // the seal stands on (0,0)-(0,1) facing up: already at the edge
   assert.ok(tap(s, 0, 1), 'tapping the tail works too');
@@ -64,8 +64,8 @@ test('S1: a clear path dives and scores; a seal scores 20', () => {
 test('S1/S2: a blocked piece bonks, stays, and the round ends 3 s earlier', () => {
   const s = newGame(1, RULES, true);
   setFloe(s, 5, [
-    { id: 90, kind: 'penguin', x: 0, y: 2, dir: 1, len: 1 },
-    { id: 91, kind: 'penguin', x: 3, y: 2, dir: 0, len: 1 },
+    { id: 90, kind: 'penguin', x: 0, y: 2, dir: 1 },
+    { id: 91, kind: 'penguin', x: 3, y: 2, dir: 0 },
   ]);
   assert.deepEqual(blockedAt(s, s.pieces[0]!), { dist: 2, blocker: 91 });
   assert.ok(tap(s, 0, 2));
@@ -80,7 +80,7 @@ test('S1/S2: a blocked piece bonks, stays, and the round ends 3 s earlier', () =
 
 test('tapping empty ice has no effect', () => {
   const s = newGame(1, RULES);
-  setFloe(s, 5, [{ id: 90, kind: 'penguin', x: 0, y: 0, dir: 0, len: 1 }]);
+  setFloe(s, 5, [{ id: 90, kind: 'penguin', x: 0, y: 0, dir: 0 }]);
   assert.equal(tap(s, 4, 4), false);
   assert.equal(tap(s, 7, 7), false);
   assert.equal(s.taps, 0);
@@ -89,8 +89,8 @@ test('tapping empty ice has no effect', () => {
 test('enough crashes end the round right away', () => {
   const s = newGame(1, RULES);
   setFloe(s, 5, [
-    { id: 90, kind: 'penguin', x: 0, y: 2, dir: 1, len: 1 },
-    { id: 91, kind: 'penguin', x: 1, y: 2, dir: 0, len: 1 },
+    { id: 90, kind: 'penguin', x: 0, y: 2, dir: 1 },
+    { id: 91, kind: 'penguin', x: 1, y: 2, dir: 0 },
   ]);
   for (let i = 0; i < 20; i++) tap(s, 0, 2);
   assert.ok(s.ended);
@@ -146,7 +146,7 @@ test('the result carries score, floes, crashes and checksum', () => {
   const s = newGame(1, RULES);
   run(s, 100000);
   const r = resultOf(s);
-  assert.equal(r.rulesVersion, 'fr-rules-1');
+  assert.equal(r.rulesVersion, 'fr-rules-2');
   assert.equal(r.score, 0);
   assert.equal(r.ticks, 3600);
 });
@@ -159,4 +159,32 @@ test('the replay fits easily in a free Worker CPU budget (10 ms)', () => {
   const per = (performance.now() - t0) / runs.length;
   console.log(`  average replay: ${per.toFixed(2)} ms`);
   assert.ok(per < 5, `${per} ms per run`);
+});
+
+test('S10: big animals: a bear is blocked through any of its 4 cells; whale 30, bear 40', () => {
+  const s = newGame(1, RULES, true);
+  setFloe(s, 6, [
+    { id: 90, kind: 'bear', x: 2, y: 2, dir: 1 }, // facing right: cells (2,2),(2,3),(1,2),(1,3)
+    { id: 91, kind: 'penguin', x: 5, y: 3, dir: 2 },
+    { id: 92, kind: 'whale', x: 0, y: 5, dir: 3 }, // facing left: cells (0,5),(1,5),(2,5)
+  ]);
+  assert.deepEqual(cellsOf(s.pieces[0]!).sort(), [[1, 2], [1, 3], [2, 2], [2, 3]]);
+  assert.ok(tap(s, 1, 2));
+  assert.equal(s.crashes, 1, 'the penguin in its lower lane blocks the bear');
+  assert.ok(tap(s, 2, 5));
+  assert.equal(s.score, 30, 'whale: 3 cells x 10');
+  assert.ok(tap(s, 5, 3));
+  assert.ok(tap(s, 2, 3));
+  assert.equal(s.score, 30 + 10 + 40 + RULES.floeBonus);
+});
+
+test('S10: floes from the fourth on hold seals, walruses, bears and whales', () => {
+  const s = newGame(9, makeRules({ roundSeconds: 3600 }));
+  const seen = new Set<string>();
+  while (s.floes < 6) {
+    for (const p of s.pieces) seen.add(p.kind);
+    const f = freePieces(s)[0]!;
+    tap(s, f.x, f.y);
+  }
+  assert.deepEqual([...seen].sort(), ['bear', 'penguin', 'seal', 'walrus', 'whale']);
 });

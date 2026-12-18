@@ -12,6 +12,8 @@ Branch: `feat/floe-rush` (new local repo `floe-rush`, no remote). Delivery: `ask
 - S7. No publishing without Ignacio's OK.
 - S8 (assumption). Tap encoded as `tick * 64 + y * 8 + x`.
 - S9 (assumption). Points: penguin 10, seal 20, floe bonus 50; ranking score, then floes cleared.
+- S10. "metamos más bichos grandes tipo oso polar, alguna ballena y así...  para que sean diferente sfoormas": walrus (2 across), polar bear (2x2), whale (3 long) besides penguin and seal; 10 points per cell.
+- S11. "de musica ponele algo más frio diferente".
 
 ## Tasks
 
@@ -22,6 +24,9 @@ Branch: `feat/floe-rush` (new local repo `floe-rush`, no remote). Delivery: `ask
 | T3 | S5, S9 | inline | done | ad88d41; 46 server tests |
 | T4 | S1, S5, S6 | inline | done | client commit; sound + tutorial tests |
 | T5 | S5, S6 | inline | done | 72/72; browser play, crash -3 s, result, ?selftest PASS; docs/art/2026-12-17-first-build.jpg |
+| T6 | S10 | inline | done | general shapes in rules, generator, renderer; 2 new tests; capture big-animals.jpg |
+| T7 | S11 | inline | done | A minor glass-bell loop, 100 BPM |
+| T8 | S7 | inline | in progress | GitHub repo (authorized L7) |
 
 ## Log
 
@@ -31,3 +36,5 @@ Branch: `feat/floe-rush` (new local repo `floe-rush`, no remote). Delivery: `ask
 - L4: generator fills every floe; ~45% of pieces free at start. Bots (delay 30): careful vs random tapper > 3x score; a random tapper in the browser crashed 18 times and ended at 8 s with 160 points.
 - L5: phone playtest pending; tuning levers: crash seconds, floe table (size/pieces/seals), points.
 - L6: Ignacio-only before publishing: GitHub repo Ronda-32-Games/floe-rush, BOT_TOKEN + STATS_TOKEN secrets, BotFather short name `floerush`.
+- L7 (2026-12-17, Ignacio): "va my bien este, metamos más bichos grandes tipo oso polar, alguna ballena y así...  para que sean diferente sfoormas... de musica ponele algo más frio diferente Ya despues de esto se puede armar repo que este va a entrar"
+- L8: rules fr-rules-2; generator rewritten without Sets (replay 1.9 ms); 74/74 tests.

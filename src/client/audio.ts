@@ -11,23 +11,23 @@ import { type Cue, riserBar, sectionAt } from './cues.ts';
 type Store = { get<T>(k: string): T | null; set(k: string, v: unknown): void };
 export type MusicMode = 'off' | 'menu' | 'play';
 
-const BPM = 116;
+const BPM = 100;
 const STEP = 60 / BPM / 4;   // one 16th note in seconds
 const LOOKAHEAD = 0.12;      // schedule this far ahead (s)
-// C major pop loop, one chord per bar: C, G, Am, F (Hz, low octave).
+// Cold A minor loop, one chord per bar, open voicings: Am, Fmaj7, Cadd9, Esus4 (Hz, low octave).
 const CHORDS = [
-  [130.81, 164.81, 196],
-  [98, 123.47, 146.83],
   [110, 130.81, 164.81],
-  [87.31, 110, 130.81],
+  [87.31, 130.81, 164.81],
+  [130.81, 146.83, 196],
+  [82.41, 110, 123.47],
 ] as const;
-const ARP = [0, 1, 2, 1, 0, 2, 1, 2] as const;
-// Lead for the action section: one 8th-note phrase per chord (C major pentatonic, 0 = rest).
+const ARP = [0, 2, 1, 2, 0, 2, 1, 2] as const;
+// Glass-bell lead for the action section: one 8th-note phrase per chord (A minor pentatonic, 0 = rest).
 const LEAD = [
-  [783.99, 0, 659.25, 783.99, 0, 1046.5, 880, 0],
-  [587.33, 0, 783.99, 0, 880, 783.99, 587.33, 0],
-  [659.25, 0, 880, 0, 783.99, 659.25, 523.25, 0],
-  [523.25, 587.33, 0, 659.25, 0, 523.25, 440, 0],
+  [1318.5, 0, 1046.5, 0, 880, 0, 1046.5, 0],
+  [1046.5, 0, 880, 783.99, 0, 659.25, 0, 0],
+  [1174.66, 0, 1046.5, 0, 880, 0, 783.99, 0],
+  [880, 0, 0, 783.99, 0, 659.25, 0, 0],
 ] as const;
 
 export class Sound {
@@ -129,13 +129,13 @@ export class Sound {
     const inGame = mode === 'play';
     const action = sec === 'action', groove = sec === 'groove';
 
-    // pad: always; brighter in action
-    if (s === 0) for (const f of ch) this.pad(f * 2, t, STEP * 16, action ? 1800 : 900);
-    // arpeggio: 8ths, 16ths in action (an octave up)
+    // icy pad: always; opens up in action
+    if (s === 0) for (const f of ch) this.pad(f * 2, t, STEP * 16, action ? 1400 : 700);
+    // glass arpeggio: 8ths, 16ths in action
     if (s % 2 === 0 || action) {
       const n = ARP[(action ? s : s >> 1) % ARP.length]!;
-      const oct = action ? 4 : s >= 8 ? 4 : 2;
-      this.tone('triangle', ch[n]! * oct, t, 0.13, inGame ? (action ? 0.04 : 0.05) : 0.035, this.music);
+      const oct = action ? 8 : 4;
+      this.bell(ch[n]! * oct, t, inGame ? (action ? 0.028 : 0.04) : 0.03, 0.6);
     }
     if (!inGame) return;
 
@@ -143,8 +143,8 @@ export class Sound {
     const kick = action ? s % 4 === 0 : groove ? s === 0 || s === 8 || s === 11 : s === 0;
     if (kick) this.kick(t, action ? 0.4 : 0.3);
     if ((groove || action) && (s === 4 || s === 12)) this.clap(t);
-    if (groove && s % 4 === 2) this.hat(t, 0.035);
-    if (action) this.hat(t, s % 2 === 0 ? 0.03 : 0.05);
+    if (groove && s % 4 === 2) this.ice(t, 0.03);
+    if (action) this.ice(t, s % 2 === 0 ? 0.025 : 0.04);
     if (action && s === 0 && sectionAt(bar - 1, mode, this.intensity) !== 'action') this.crashCymbal(t);
 
     // bass
@@ -156,7 +156,7 @@ export class Sound {
     // lead
     if (action && s % 2 === 0) {
       const f = LEAD[bar % 4]![s >> 1]!;
-      if (f) this.lead(f, t);
+      if (f) this.bell(f, t, 0.06, 0.9);
     }
 
     // build-up into the action
@@ -169,21 +169,26 @@ export class Sound {
   private bass(f: number, t: number) {
     const ctx = this.ctx!;
     const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.value = f;
-    lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(200, t + 0.15);
+    o.type = 'triangle'; o.frequency.value = f;
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(700, t); lp.frequency.exponentialRampToValueAtTime(200, t + 0.15);
     g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     o.connect(lp); lp.connect(g); g.connect(this.music); o.start(t); o.stop(t + 0.2);
   }
 
-  private lead(f: number, t: number) {
+  /** Glass bell / celesta: a sine plus a quiet inharmonic partial, long soft tail. */
+  private bell(f: number, t: number, vol: number, len: number) {
     const ctx = this.ctx!;
-    const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'square'; o.frequency.value = f;
-    lp.type = 'lowpass'; lp.frequency.value = 2400;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.045, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.001, t + STEP * 2.2);
-    o.connect(lp); lp.connect(g); g.connect(this.music); o.start(t); o.stop(t + STEP * 2.3);
+    for (const [mul, v] of [[1, 1], [2.76, 0.3], [5.4, 0.12]] as const) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f * mul;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + len / mul ** 0.5);
+      o.connect(g); g.connect(this.music); o.start(t); o.stop(t + len + 0.05);
+    }
   }
+
+  /** Ice crackle: a tiny bright noise tick (the hi-hat of this song). */
+  private ice(t: number, vol: number) { this.noiseHit(t, 'highpass', 7500, 0.03, vol, this.music); }
 
   private clap(t: number, vol = 0.18) {
     this.noiseHit(t, 'bandpass', 1800, 0.12, vol, this.music);
@@ -211,8 +216,8 @@ export class Sound {
     g.gain.setValueAtTime(0.045, t + len - 0.3);
     g.gain.linearRampToValueAtTime(0, t + len);
     lp.connect(g); g.connect(this.music);
-    for (const det of [-6, 6]) {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+    for (const det of [-9, 9]) {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = det;
       o.connect(lp); o.start(t); o.stop(t + len + 0.05);
     }
   }
@@ -225,7 +230,6 @@ export class Sound {
     o.connect(g); g.connect(this.music); o.start(t); o.stop(t + 0.2);
   }
 
-  private hat(t: number, vol: number) { this.noiseHit(t, 'highpass', 7000, 0.035, vol, this.music); }
 
   // ---- building blocks ----------------------------------------------------
   private tone(type: OscillatorType, f: number, t: number, len: number, vol: number, out: AudioNode, toF?: number) {

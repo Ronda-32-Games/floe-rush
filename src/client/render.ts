@@ -1,5 +1,6 @@
 /**
- * Renderer: crisp polar morning (brief Look identity). Penguins, seals, ice and water
+ * Renderer: crisp polar morning (brief Look identity). Penguins, seals, walruses, bears,
+ * whales, ice and water
  * are drawn in code. It only reads the state, so Math.random is fine here.
  */
 import { blockedAt, cellsOf, DX, DY, type GameState, type Piece, type SimEvent } from '../rules/index.ts';
@@ -10,6 +11,13 @@ export const LOOK = {
 };
 const TITLE = '"Lilita One", "Nunito", system-ui, sans-serif';
 const FLOE = { top: 250, size: 600 };
+/** Colours of the big animals (round = corner radius in cells). */
+const BIG = {
+  seal: { body: '#8FA6B8', belly: '#C9D6E0', dark: '#5E7487', nose: '#12324F', round: 0.4 },
+  walrus: { body: '#B07A55', belly: '#D6A57E', dark: '#7E5236', nose: '#5A3620', round: 0.38 },
+  bear: { body: '#FFF6E6', belly: '#FFFFFF', dark: '#E9DCC2', nose: '#12324F', round: 0.42 },
+  whale: { body: '#3D5A99', belly: '#BCD3F2', dark: '#2A4073', nose: '#12324F', round: 0.45 },
+} as const;
 
 interface Dive { p: Piece; n: number; t: number; dur: number; splashed: boolean }
 interface Bonk { dist: number; t: number }
@@ -203,21 +211,63 @@ export class Renderer {
     const c = this.ctx, cell = g.cell;
     const cells = cellsOf(p);
     const hx = g.x0 + (p.x + 0.5) * cell + ox, hy = g.y0 + (p.y + 0.5) * cell + oy;
-    if (p.kind === 'seal') {
-      const [tx, ty] = cells[1]!;
-      const sx = g.x0 + (tx + 0.5) * cell + ox, sy = g.y0 + (ty + 0.5) * cell + oy;
-      const r = cell * 0.36;
-      c.fillStyle = 'rgba(18,50,79,0.18)';
-      c.beginPath(); c.ellipse((hx + sx) / 2, (hy + sy) / 2 + r * 0.5, Math.abs(hx - sx) / 2 + r, Math.abs(hy - sy) / 2 + r * 0.7, 0, 0, Math.PI * 2); c.fill();
-      c.lineCap = 'round'; c.strokeStyle = LOOK.ink; c.lineWidth = r * 2 + 6;
-      c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
-      c.strokeStyle = LOOK.seal; c.lineWidth = r * 2;
-      c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
-      // tail flippers
-      c.fillStyle = LOOK.ink;
-      c.beginPath(); c.arc(sx - DX[p.dir] * r * 0.9, sy - DY[p.dir] * r * 0.9, r * 0.35, 0, Math.PI * 2); c.fill();
-      this.face(hx, hy, r, p.dir, '#5E7487', hurt);
-      this.arrow((hx + sx) / 2, (hy + sy) / 2, p.dir, r * 0.75, glow);
+    if (p.kind !== 'penguin') {
+      // body box over all its cells
+      const xs = cells.map(([x]) => x), ys = cells.map(([, y]) => y);
+      const bx = g.x0 + Math.min(...xs) * cell + ox, by = g.y0 + Math.min(...ys) * cell + oy;
+      const bw = (Math.max(...xs) - Math.min(...xs) + 1) * cell, bh = (Math.max(...ys) - Math.min(...ys) + 1) * cell;
+      const cx = bx + bw / 2, cy = by + bh / 2;
+      const ins = cell * 0.1;
+      const style = BIG[p.kind];
+      c.fillStyle = 'rgba(18,50,79,0.2)';
+      c.beginPath(); c.roundRect(bx + ins, by + ins + cell * 0.12, bw - ins * 2, bh - ins * 2, cell * style.round); c.fill();
+      // tail fluke of the whale / flippers of the seal, behind the body
+      if (p.kind === 'whale' || p.kind === 'seal') {
+        const [tx, ty] = cells[cells.length - 1]!;
+        const fx = g.x0 + (tx + 0.5) * cell + ox - DX[p.dir] * cell * 0.42, fy = g.y0 + (ty + 0.5) * cell + oy - DY[p.dir] * cell * 0.42;
+        c.save(); c.translate(fx, fy); c.rotate((p.dir * Math.PI) / 2);
+        c.fillStyle = style.dark; c.strokeStyle = LOOK.ink; c.lineWidth = 3;
+        const w = cell * (p.kind === 'whale' ? 0.42 : 0.26);
+        c.beginPath(); c.moveTo(0, -w * 0.3); c.quadraticCurveTo(-w * 1.3, w * 0.2, -w * 1.1, w * 0.8); c.quadraticCurveTo(0, w * 0.4, w * 1.1, w * 0.8); c.quadraticCurveTo(w * 1.3, w * 0.2, 0, -w * 0.3); c.fill(); c.stroke();
+        c.restore();
+      }
+      c.fillStyle = style.body; c.strokeStyle = LOOK.ink; c.lineWidth = 4;
+      c.beginPath(); c.roundRect(bx + ins, by + ins, bw - ins * 2, bh - ins * 2, cell * style.round); c.fill(); c.stroke();
+      // belly patch
+      c.fillStyle = style.belly;
+      c.beginPath(); c.ellipse(cx - DX[p.dir] * cell * 0.15, cy - DY[p.dir] * cell * 0.15, bw / 2 - cell * 0.3, bh / 2 - cell * 0.3, 0, 0, Math.PI * 2); c.fill();
+      if (p.kind === 'bear') {
+        // ears on the head side
+        const ex = cx + DX[p.dir] * (bw / 2 - ins * 1.5), ey = cy + DY[p.dir] * (bh / 2 - ins * 1.5);
+        for (const sgn of [-1, 1]) {
+          const px = ex + DY[p.dir] * sgn * cell * 0.55, py = ey - DX[p.dir] * sgn * cell * 0.55;
+          c.fillStyle = style.body; c.beginPath(); c.arc(px, py, cell * 0.2, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = '#F4B6C2'; c.beginPath(); c.arc(px, py, cell * 0.09, 0, Math.PI * 2); c.fill();
+        }
+      }
+      if (p.kind === 'whale') {
+        // spout over the blowhole
+        const sx = cx + DX[p.dir] * cell * 0.2, sy = cy + DY[p.dir] * cell * 0.2 - cell * 0.1;
+        const k = 0.5 + 0.5 * Math.sin(this.t * 3 + p.id);
+        c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 4; c.lineCap = 'round';
+        for (const sgn of [-1, 0, 1]) { c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + sgn * cell * 0.25, sy - cell * (0.3 + 0.15 * k), sx + sgn * cell * 0.4, sy - cell * 0.15); c.stroke(); }
+      }
+      // face near the head edge
+      const hr = cell * (p.kind === 'bear' ? 0.5 : 0.36);
+      const fx = p.kind === 'bear' ? cx + DX[p.dir] * bw * 0.18 : hx, fy = p.kind === 'bear' ? cy + DY[p.dir] * bh * 0.18 : hy;
+      this.face(fx, fy, hr, p.dir, null, hurt, style.nose);
+      if (p.kind === 'walrus') {
+        // tusks and whiskers
+        c.fillStyle = '#FFFFFF'; c.strokeStyle = LOOK.ink; c.lineWidth = 2;
+        for (const sgn of [-1, 1]) {
+          const tx = fx + DY[p.dir] * sgn * hr * 0.3 + DX[p.dir] * hr * 0.5, ty = fy - DX[p.dir] * sgn * hr * 0.3 + DY[p.dir] * hr * 0.5 + hr * 0.3;
+          c.beginPath(); c.moveTo(tx - 3, ty); c.lineTo(tx + 3, ty); c.lineTo(tx + DX[p.dir] * hr * 0.4, ty + hr * 0.55 + DY[p.dir] * hr * 0.2); c.closePath(); c.fill(); c.stroke();
+        }
+      }
+      const ax = (Math.abs(DX[p.dir]) ? cx - DX[p.dir] * bw * 0.22 : cx), ay = (Math.abs(DY[p.dir]) ? cy - DY[p.dir] * bh * 0.22 : cy + cell * 0.2);
+      // arrow on the second cell (whale middle, walrus other half), bear and seal on the body
+      const mid = p.kind === 'whale' || p.kind === 'walrus';
+      this.arrow(mid ? g.x0 + (cells[1]![0] + 0.5) * cell + ox : ax, mid ? g.y0 + (cells[1]![1] + 0.5) * cell + oy : ay, p.dir, cell * 0.3, glow);
       return;
     }
     const r = cell * 0.36;
@@ -237,7 +287,7 @@ export class Renderer {
   }
 
   /** Eyes and beak looking towards dir. */
-  private face(x: number, y: number, r: number, dir: number, skin: string | null, hurt: number) {
+  private face(x: number, y: number, r: number, dir: number, skin: string | null, hurt: number, nose: string | null = null) {
     const c = this.ctx;
     const lx = DX[dir as 0] * r * 0.25, ly = DY[dir as 0] * r * 0.2;
     if (skin) { c.fillStyle = skin; c.beginPath(); c.arc(x, y, r * 0.95, 0, Math.PI * 2); c.fill(); c.strokeStyle = LOOK.ink; c.lineWidth = 3; c.stroke(); }
@@ -248,6 +298,7 @@ export class Renderer {
       if (hurt) { c.font = `${Math.round(r * 0.4)}px ${TITLE}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('x', x + sx * r * 0.36, y); }
       else { c.beginPath(); c.arc(x + sx * r * 0.36 + lx, y + ly, r * 0.12, 0, Math.PI * 2); c.fill(); }
     }
+    if (nose) { c.fillStyle = nose; c.beginPath(); c.ellipse(x + lx * 1.4, y + r * 0.35 + ly * 1.2, r * 0.2, r * 0.14, 0, 0, Math.PI * 2); c.fill(); return; }
     c.fillStyle = LOOK.primary;
     c.beginPath();
     const bx = x + lx * 1.4, by = y + r * 0.3 + ly * 1.2;

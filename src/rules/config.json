@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "fr-rules-1",
+  "rulesVersion": "fr-rules-2",
   "tickHz": 60,
 
   "fieldW": 720,
@@ -8,21 +8,20 @@
 
   "roundSeconds": 60,
   "crashSeconds": 3,
-  "penguinPoints": 10,
-  "sealPoints": 20,
+  "cellPoints": 10,
   "floeBonus": 50,
 
   "floes": [
-    { "n": 5, "pieces": 7, "seals": 0 },
-    { "n": 6, "pieces": 11, "seals": 0 },
-    { "n": 6, "pieces": 14, "seals": 1 },
-    { "n": 7, "pieces": 18, "seals": 2 },
-    { "n": 7, "pieces": 22, "seals": 3 },
-    { "n": 8, "pieces": 27, "seals": 4 },
-    { "n": 8, "pieces": 31, "seals": 5 }
+    { "n": 5, "penguin": 7, "seal": 0, "walrus": 0, "bear": 0, "whale": 0 },
+    { "n": 6, "penguin": 9, "seal": 1, "walrus": 0, "bear": 0, "whale": 0 },
+    { "n": 6, "penguin": 8, "seal": 1, "walrus": 1, "bear": 1, "whale": 0 },
+    { "n": 7, "penguin": 10, "seal": 2, "walrus": 1, "bear": 1, "whale": 1 },
+    { "n": 7, "penguin": 11, "seal": 2, "walrus": 2, "bear": 2, "whale": 1 },
+    { "n": 8, "penguin": 13, "seal": 2, "walrus": 2, "bear": 2, "whale": 2 },
+    { "n": 8, "penguin": 15, "seal": 3, "walrus": 3, "bear": 2, "whale": 2 }
   ],
 
   "maxTaps": 2000,
 
-  "_notes": "Floe k uses floes[min(k, last)]. pieces includes seals. A crash moves the end of the round crashSeconds earlier."
+  "_notes": "Floe k uses floes[min(k, last)]. Counts per animal; points = 10 per cell (seal/walrus 20, whale 30, bear 40). A crash moves the end of the round crashSeconds earlier."
 }

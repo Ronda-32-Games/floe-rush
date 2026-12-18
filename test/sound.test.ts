@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ACTION_SECONDS, cuesFor, diveNote, musicIntensity, riserBar, SCALE, sectionAt } from '../src/client/cues.ts';
 import type { Piece, SimEvent } from '../src/rules/index.ts';
 
-const pg: Piece = { id: 1, kind: 'penguin', x: 0, y: 0, dir: 0, len: 1 };
+const pg: Piece = { id: 1, kind: 'penguin', x: 0, y: 0, dir: 0 };
 
 test('S6: each game event maps to its sound cue (swish+splash, bonk, marimba)', () => {
   const evs: SimEvent[] = [

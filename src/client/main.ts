@@ -3,7 +3,7 @@
  * A tap picks a floe cell; it is applied on the next tick, like the server
  * replay: tick N → tap(x, y) → step(). Only taps with an effect are recorded.
  */
-import { compareResults, encodeTap, newGame, pieceAt, RULES, resultOf, secondsLeft, step, tap, type GameState, type Result } from '../rules/index.ts';
+import { compareResults, encodeTap, freePieces, newGame, pieceAt, RULES, resultOf, secondsLeft, step, tap, type GameState, type Result } from '../rules/index.ts';
 import { API_URL, haptic, initTelegram, readTestMode, storage, tg } from './env.ts';
 import { dailyAvailable, type DailyState, finishDaily, startDaily } from './api.ts';
 import { makeTracker } from './track.ts';
@@ -364,6 +364,7 @@ if (mode.test) {
   (globalThis as unknown as { __fr: unknown }).__fr = {
     get s() { return s; }, get taps() { return taps; }, get phase() { return phase; },
     press(x: number, y: number) { if (phase === 'playing') pressCell({ x, y }); },
+    free() { return freePieces(s); },
     sound,
   };
 }

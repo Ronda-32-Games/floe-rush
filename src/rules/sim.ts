@@ -4,11 +4,12 @@
  * plays it and the server replays it with this same file.
  *
  * Rules:
- * - An ice floe of n x n cells holds penguins (1 cell) and seals (2 cells). Each
- *   faces a direction; a seal faces along its body.
- * - Tap a piece: if nothing is between its head and the edge in its direction, it
- *   dives into the sea (penguin 10, seal 20). Otherwise it bonks and stays: the round
- *   ends 3 s earlier.
+ * - An ice floe of n x n cells holds animals, each facing a direction:
+ *   penguin (1 cell), seal (2 in a line along its way), walrus (2 side by side, across
+ *   its way), polar bear (2x2) and whale (3 in a line).
+ * - Tap an animal: if no other animal is between any of its cells and the edge in its
+ *   direction, it dives into the sea (10 points per cell). Otherwise it bonks and stays:
+ *   the round ends 3 s earlier.
  * - Empty floe: +50 and the next, bigger floe comes in. Round: 60 s minus crashes.
  * - Floes are built in reverse removal order, so every floe can be emptied.
  *
@@ -21,15 +22,25 @@ export type Dir = 0 | 1 | 2 | 3; // 0 up, 1 right, 2 down, 3 left
 export const DX = [0, 1, 0, -1] as const;
 export const DY = [-1, 0, 1, 0] as const;
 
+export type Kind = 'penguin' | 'seal' | 'walrus' | 'bear' | 'whale';
+export const KINDS: readonly Kind[] = ['penguin', 'seal', 'walrus', 'bear', 'whale'];
+
+/** Cells of each animal facing up, relative to its head cell (y grows downwards). */
+export const SHAPES: Record<Kind, readonly (readonly [number, number])[]> = {
+  penguin: [[0, 0]],
+  seal: [[0, 0], [0, 1]],
+  walrus: [[0, 0], [1, 0]],
+  bear: [[0, 0], [1, 0], [0, 1], [1, 1]],
+  whale: [[0, 0], [0, 1], [0, 2]],
+};
+
 export interface Piece {
   id: number;
-  kind: 'penguin' | 'seal';
-  /** head cell (the end that leads) */
+  kind: Kind;
+  /** head cell: the shape's (0, 0) */
   x: number;
   y: number;
   dir: Dir;
-  /** 1 or 2: the tail is behind the head */
-  len: number;
 }
 
 export type SimEvent =
@@ -74,59 +85,89 @@ function emit(s: GameState, e: SimEvent) {
   if (s.events) s.events.push(e);
 }
 
+/** Rotates an up-facing offset to face dir (clockwise quarter turns). */
+function rot(dx: number, dy: number, dir: Dir): [number, number] {
+  switch (dir) {
+    case 0: return [dx, dy];
+    case 1: return [-dy, dx];
+    case 2: return [-dx, -dy];
+    default: return [dy, -dx];
+  }
+}
+
 /** Cells of a piece, head first. */
 export function cellsOf(p: Piece): [number, number][] {
-  const out: [number, number][] = [[p.x, p.y]];
-  for (let i = 1; i < p.len; i++) out.push([p.x - DX[p.dir] * i, p.y - DY[p.dir] * i]);
-  return out;
+  return SHAPES[p.kind].map(([dx, dy]) => { const [rx, ry] = rot(dx, dy, p.dir); return [p.x + rx, p.y + ry]; });
 }
 
-/** Cells from the head to the edge (exclusive of the piece). */
+/** Cells between the piece and the edge in its direction (its own cells excluded). */
 export function pathOf(p: Piece, n: number): [number, number][] {
+  const own = new Set(cellsOf(p).map(([x, y]) => y * 64 + x));
+  const seen = new Set<number>();
   const out: [number, number][] = [];
-  let x = p.x + DX[p.dir], y = p.y + DY[p.dir];
-  while (x >= 0 && y >= 0 && x < n && y < n) { out.push([x, y]); x += DX[p.dir]; y += DY[p.dir]; }
+  for (const [cx, cy] of cellsOf(p)) {
+    let x = cx + DX[p.dir], y = cy + DY[p.dir];
+    while (x >= 0 && y >= 0 && x < n && y < n) {
+      const k = y * 64 + x;
+      if (!own.has(k) && !seen.has(k)) { seen.add(k); out.push([x, y]); }
+      x += DX[p.dir]; y += DY[p.dir];
+    }
+  }
   return out;
 }
 
-export interface FloeSpec { n: number; pieces: number; seals: number }
+export interface FloeSpec { n: number; penguin: number; seal: number; walrus: number; bear: number; whale: number }
 
 export function specFor(floeNo: number, r: Rules): FloeSpec {
-  return r.floes[Math.min(floeNo, r.floes.length - 1)]!;
+  return r.floes[Math.min(floeNo, r.floes.length - 1)]! as FloeSpec;
 }
+
+export const pieceCount = (spec: FloeSpec) => KINDS.reduce((n, k) => n + spec[k], 0);
 
 /**
  * Builds a floe in reverse removal order: each new piece's path to the edge avoids all
  * pieces placed before it (those leave after it), so removing them newest-first always
- * works. Placements that block earlier pieces' paths are preferred, to make chains.
+ * works. Big animals go first (they leave last), and placements that block earlier
+ * pieces' paths are preferred, to make chains.
  */
 export function makeFloe(spec: FloeSpec, rnd: Rng, firstId: number): Piece[] {
   const n = spec.n;
   const occ = new Array<number>(n * n).fill(0);
+  /** how many earlier pieces have each cell on their way out */
+  const cover = new Array<number>(n * n).fill(0);
   const placed: Piece[] = [];
-  const paths: Set<number>[] = [];
-  let seals = spec.seals;
-  for (let k = 0; k < spec.pieces; k++) {
-    const wantSeal = seals > 0 && rnd() < seals / (spec.pieces - k);
+  const queue: Kind[] = [];
+  for (const k of ['whale', 'bear', 'walrus', 'seal'] as Kind[]) for (let i = 0; i < spec[k]; i++) queue.push(k);
+  // big ones mostly first (they leave last), penguins spread in between
+  for (let i = 0; i < spec.penguin; i++) queue.splice(Math.floor(rnd() * (queue.length + 1) * 0.3) + Math.floor(queue.length * 0.7 * (i / Math.max(1, spec.penguin))), 0, 'penguin');
+  let id = firstId;
+  for (const kind of queue) {
     let best: Piece | null = null, bestScore = -1;
-    for (let tries = 0; tries < 40; tries++) {
-      const len = wantSeal ? 2 : 1;
+    for (let tries = 0; tries < 60; tries++) {
       const dir = Math.floor(rnd() * 4) as Dir;
-      const x = Math.floor(rnd() * n), y = Math.floor(rnd() * n);
-      const p: Piece = { id: firstId + k, kind: len === 2 ? 'seal' : 'penguin', x, y, dir, len };
+      const p: Piece = { id, kind, x: Math.floor(rnd() * n), y: Math.floor(rnd() * n), dir };
       const cells = cellsOf(p);
-      if (cells.some(([cx, cy]) => cx < 0 || cy < 0 || cx >= n || cy >= n || occ[cy * n + cx])) continue;
-      if (pathOf(p, n).some(([cx, cy]) => occ[cy * n + cx])) continue;
-      let blocks = 0;
-      for (const ps of paths) if (cells.some(([cx, cy]) => ps.has(cy * n + cx))) blocks++;
+      let ok = true, blocks = 0;
+      for (const [cx, cy] of cells) {
+        if (cx < 0 || cy < 0 || cx >= n || cy >= n || occ[cy * n + cx]) { ok = false; break; }
+        blocks += cover[cy * n + cx]!;
+      }
+      if (!ok) continue;
+      // its way out must avoid every piece placed before it
+      for (const [cx, cy] of cells) {
+        let x = cx + DX[dir], y = cy + DY[dir];
+        while (ok && x >= 0 && y >= 0 && x < n && y < n) { if (occ[y * n + x]) ok = false; x += DX[dir]; y += DY[dir]; }
+        if (!ok) break;
+      }
+      if (!ok) continue;
       const score = blocks * 4 + Math.floor(rnd() * 3);
       if (score > bestScore) { best = p; bestScore = score; }
     }
+    id++;
     if (!best) continue;
-    if (best.len === 2) seals--;
     for (const [cx, cy] of cellsOf(best)) occ[cy * n + cx] = best.id;
+    for (const [cx, cy] of pathOf(best, n)) cover[cy * n + cx]!++;
     placed.push(best);
-    paths.push(new Set(pathOf(best, n).map(([cx, cy]) => cy * n + cx)));
   }
   // shuffle ids so the build order does not show in the array order
   return placed.sort((a, b) => ((mix(a.id, 7) >>> 0) - (mix(b.id, 7) >>> 0)));
@@ -137,7 +178,7 @@ function loadFloe(s: GameState) {
   const rnd = mulberry32(mix(s.seed, s.floeNo + 1));
   s.n = spec.n;
   s.pieces = makeFloe(spec, rnd, s.nextId);
-  s.nextId += spec.pieces;
+  s.nextId += pieceCount(spec);
   s.board = new Array<number>(s.n * s.n).fill(0);
   for (const p of s.pieces) for (const [x, y] of cellsOf(p)) s.board[y * s.n + x] = p.id;
   emit(s, { type: 'floe', floe: s.floeNo, n: s.n });
@@ -161,15 +202,19 @@ export function pieceAt(s: GameState, x: number, y: number): Piece | null {
   return id ? s.pieces.find(p => p.id === id) ?? null : null;
 }
 
-/** Distance to the first blocker on the path (cells), or -1 if the path is clear. */
+/** Free cells before the nearest blocker (and its id), or null if the way out is clear. */
 export function blockedAt(s: GameState, p: Piece): { dist: number; blocker: number } | null {
-  let d = 0;
-  for (const [x, y] of pathOf(p, s.n)) {
-    d++;
-    const id = s.board[y * s.n + x]!;
-    if (id) return { dist: d - 1, blocker: id };
+  let best: { dist: number; blocker: number } | null = null;
+  for (const [cx, cy] of cellsOf(p)) {
+    let x = cx + DX[p.dir], y = cy + DY[p.dir], d = 0;
+    while (x >= 0 && y >= 0 && x < s.n && y < s.n) {
+      const id = s.board[y * s.n + x]!;
+      if (id && id !== p.id) { if (!best || d < best.dist) best = { dist: d, blocker: id }; break; }
+      if (!id) d++;
+      x += DX[p.dir]; y += DY[p.dir];
+    }
   }
-  return null;
+  return best;
 }
 
 /** Tap a cell (x, y). false = no effect (empty cell or ended). */
@@ -188,7 +233,7 @@ export function tap(s: GameState, x: number, y: number): boolean {
     if (s.tick >= s.endTick) finish(s);
     return true;
   }
-  const points = p.kind === 'seal' ? r.sealPoints : r.penguinPoints;
+  const points = SHAPES[p.kind].length * r.cellPoints;
   for (const [cx, cy] of cellsOf(p)) s.board[cy * s.n + cx] = 0;
   s.pieces = s.pieces.filter(q => q.id !== p.id);
   s.score += points;

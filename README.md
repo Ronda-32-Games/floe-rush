@@ -8,11 +8,11 @@ Juego de Ronda 32: un puzzle de témpanos con pingüinos, para una mano. TypeScr
 
 ## Cómo se juega
 
-Un témpano cuadriculado lleno de pingüinos (1 casilla) y focas (2 casillas), cada uno mirando hacia un lado (la flecha naranja de la panza).
+Un témpano cuadriculado lleno de animales, cada uno mirando hacia un lado (la flecha naranja): pingüino (1 casilla), foca (2 en fila), morsa (2 de costado), oso polar (2x2) y ballena (3 en fila).
 
-- Tocás uno: si no hay nadie entre él y el borde en esa dirección, se tira al mar (pingüino 10, foca 20).
+- Tocás uno: si ninguna de sus casillas tiene a alguien entre ella y el borde en esa dirección, se tira al mar (10 puntos por casilla: pingüino 10, foca y morsa 20, ballena 30, oso 40).
 - Si hay alguien en el camino, choca, vuelve a su lugar y **la ronda termina 3 segundos antes**.
-- Témpano vacío: +50 y entra el siguiente, más grande (de 5x5 a 8x8, con focas desde el tercero).
+- Témpano vacío: +50 y entra el siguiente, más grande (de 5x5 a 8x8; la foca aparece en el segundo, morsa y oso en el tercero, la ballena en el cuarto).
 - La ronda dura 60 segundos menos los choques.
 - Los témpanos se arman en orden inverso de salida, así que siempre se pueden vaciar.
 - La semilla define todos los témpanos: el Daily es igual para todos.
@@ -84,4 +84,4 @@ Igual que Orbit Hop: **Challenge friends** manda una tarjeta con foto y ▶ Play
 
 ## Sonido
 
-Efectos y música sintetizados con Web Audio (`src/client/audio.ts`), sin archivos. Qué suena con cada evento está en `src/client/cues.ts`: "swish" + chapuzón al tirarse (la nota sube con cada salto seguido sin chocar), "bonk" al chocar y marimba + chapuzón al vaciar un témpano. La música (Do mayor, 116 BPM) queda en la parte intensa en los últimos 15 segundos. El botón "Sound" del menú la apaga.
+Efectos y música sintetizados con Web Audio (`src/client/audio.ts`), sin archivos. Qué suena con cada evento está en `src/client/cues.ts`: "swish" + chapuzón al tirarse (la nota sube con cada salto seguido sin chocar), "bonk" al chocar y marimba + chapuzón al vaciar un témpano. La música (fría: La menor con campanas de vidrio, 100 BPM) queda en la parte intensa en los últimos 15 segundos. El botón "Sound" del menú la apaga.
