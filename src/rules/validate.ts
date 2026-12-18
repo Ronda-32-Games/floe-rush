@@ -8,17 +8,17 @@
  * the server's duration check cover that (src/server).
  */
 import { maxTicks, type Rules, RULES } from './config.ts';
-import { decodeTap, newGame, type Result, resultOf, step, tap, TAP_COLS } from './sim.ts';
+import { decodeTap, newGame, type Result, resultOf, step, tap, TAP_CELLS } from './sim.ts';
 
 export interface RunInput {
   seed: number;
-  /** encoded taps (tick * 4 + column) that had an effect, increasing */
+  /** encoded taps (tick * 64 + y * 8 + x) that had an effect, increasing */
   taps: number[];
 }
 
 export interface Claim {
   score: number;
-  pics: number;
+  floes: number;
   checksum?: number;
 }
 
@@ -36,11 +36,11 @@ export function checkShape(input: unknown, rules: Rules = RULES): ValidateFail |
   if (!i || typeof i.seed !== 'number' || !Number.isInteger(i.seed) || i.seed < 0 || i.seed > 0xffffffff) return 'bad_seed';
   if (!Array.isArray(i.taps)) return 'bad_taps';
   if (i.taps.length > rules.maxTaps) return 'too_many_taps';
-  const limit = maxTicks(rules) * TAP_COLS;
+  const limit = maxTicks(rules) * TAP_CELLS;
   let prev = -1;
   for (const t of i.taps) {
     if (typeof t !== 'number' || !Number.isInteger(t)) return 'bad_taps';
-    if (t < 0 || t >= limit || t % TAP_COLS >= rules.columns) return 'tap_out_of_range';
+    if (t < 0 || t >= limit) return 'tap_out_of_range';
     if (t <= prev) return 'taps_not_increasing';
     prev = t;
   }
@@ -54,7 +54,8 @@ export function replay(input: RunInput, rules: Rules = RULES): ValidateOutcome {
   let i = 0;
   while (!s.ended) {
     while (i < taps.length && decodeTap(taps[i]!).tick === s.tick) {
-      if (!tap(s, decodeTap(taps[i]!).col)) return { ok: false, reason: 'tap_without_effect', result: resultOf(s) };
+      const d = decodeTap(taps[i]!);
+      if (!tap(s, d.x, d.y)) return { ok: false, reason: 'tap_without_effect', result: resultOf(s) };
       i++;
     }
     step(s);
@@ -69,7 +70,7 @@ export function validate(input: unknown, claim?: Claim, rules: Rules = RULES): V
   const out = replay(input as RunInput, rules);
   if (!out.ok || !claim) return out;
   const r = out.result;
-  if (r.score !== claim.score || r.pics !== claim.pics) {
+  if (r.score !== claim.score || r.floes !== claim.floes) {
     return { ok: false, reason: 'claim_mismatch', result: r };
   }
   return { ok: true, result: r, checksumMatch: claim.checksum === undefined ? null : claim.checksum === r.checksum };

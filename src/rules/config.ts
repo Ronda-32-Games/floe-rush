@@ -5,22 +5,16 @@ export type RawConfig = typeof raw;
 /** Parameters already converted to ticks. */
 export interface Rules extends RawConfig {
   dt: number;
-  /** length of a round in ticks: the game ends there */
+  /** length of a round in ticks without crashes */
   maxRunTicks: number;
-  /** sub steps in one belt lap */
-  lap: number;
+  crashTicks: number;
 }
 
 export const RULES_VERSION = raw.rulesVersion;
 
 export function makeRules(overrides: Partial<RawConfig> = {}): Rules {
   const c = { ...raw, ...overrides } as RawConfig;
-  return {
-    ...c,
-    dt: 1 / c.tickHz,
-    maxRunTicks: Math.round(c.roundSeconds * c.tickHz),
-    lap: 4 * (c.gridN + 1) * c.sub,
-  };
+  return { ...c, dt: 1 / c.tickHz, maxRunTicks: Math.round(c.roundSeconds * c.tickHz), crashTicks: Math.round(c.crashSeconds * c.tickHz) };
 }
 
 /** Official rules: the only ones valid for the Daily and challenges. */

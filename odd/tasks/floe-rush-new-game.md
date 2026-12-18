@@ -1,0 +1,30 @@
+Objective: build Floe Rush, a competitive penguin tap-out jam puzzle (next Ronda 32 game), TypeScript + canvas Telegram Mini App from the local Loopix code.
+Branch: `feat/floe-rush` (new local repo `floe-rush`, no remote). Delivery: `ask-on-risk`. Test runner: `node --test` via `npm test`. Brief: docs/briefs/2026-12-17-floe-rush-new-game.md (approved 2026-12-17).
+
+## Specs
+
+- S1. "Pingüinos en hielo": a floe grid (6x6 growing to 8x8) of penguins (1 cell) and seals (2 cells) facing a direction; a tap slides the piece; clear path → it dives (+points); blocked → bonk and back, -3 s.
+- S2. "60 s, choque = -3 s (Recommended)": 60 s round; next, bigger floe after each cleared one; score = animals in the water + floe bonuses.
+- S3. Daily same seed for everyone, 3 tries (DEC-052); every generated floe can be emptied (reverse removal order); unit test over 200 seeds.
+- S4. Skill gap: a careful bot scores clearly more than a random tapper.
+- S5. Same features as the template: server replay validation, boards, challenge link + share card + story, Web Audio, ghost tutorial, privacy, stats, own Worker `floe-rush-api` + D1 `floe-rush`.
+- S6. Look identity and First seconds as in the brief.
+- S7. No publishing without Ignacio's OK.
+- S8 (assumption). Tap encoded as `tick * 64 + y * 8 + x`.
+- S9 (assumption). Points: penguin 10, seal 20, floe bonus 50; ranking score, then floes cleared.
+
+## Tasks
+
+| ID | Specs | Route | Status | Evidence |
+|---|---|---|---|---|
+| T1 | S7 | inline | done | 149d6b5 template copy |
+| T2 | S1-S4, S8, S9 | inline | pending | |
+| T3 | S5, S9 | inline | pending | |
+| T4 | S1, S5, S6 | inline | pending | |
+| T5 | S5, S6 | inline | pending | |
+
+## Log
+
+- L1 (2026-12-17, Ignacio): "dale perfecto, hagamos el jam pero retematizalo con algo diferente... NOo voy a hacer repo del  Loopix por ahora, porque no creo que lo vaya a usar"
+- L2: theme "Pingüinos en hielo (Recommended)"; round "60 s, choque = -3 s (Recommended)"; brief: "Approved, go ahead".
+- L3: inline routes (one game, no parallel units).

@@ -1,29 +1,28 @@
 {
-  "rulesVersion": "lx-rules-1",
+  "rulesVersion": "fr-rules-1",
   "tickHz": 60,
 
   "fieldW": 720,
   "fieldH": 1280,
-  "gridN": 12,
-  "cell": 40,
-  "gridX": 120,
-  "gridY": 210,
-
-  "sub": 6,
-  "beltSpeed": 1,
-  "beltCap": 4,
-  "entryGap": 6,
-  "columns": 3,
-  "ammoMin": 5,
-  "ammoMax": 10,
+  "maxN": 8,
 
   "roundSeconds": 60,
-  "cellPoints": 10,
-  "picBonus": 200,
-  "speedBonusSeconds": 30,
-  "speedBonusPerSec": 10,
+  "crashSeconds": 3,
+  "penguinPoints": 10,
+  "sealPoints": 20,
+  "floeBonus": 50,
+
+  "floes": [
+    { "n": 5, "pieces": 7, "seals": 0 },
+    { "n": 6, "pieces": 11, "seals": 0 },
+    { "n": 6, "pieces": 14, "seals": 1 },
+    { "n": 7, "pieces": 18, "seals": 2 },
+    { "n": 7, "pieces": 22, "seals": 3 },
+    { "n": 8, "pieces": 27, "seals": 4 },
+    { "n": 8, "pieces": 31, "seals": 5 }
+  ],
 
   "maxTaps": 2000,
 
-  "_notes": "Belt = the ring of cells around the 12x12 picture, sub steps per ring cell, beltSpeed sub steps per tick (one lap = 4*(gridN+1)*sub/beltSpeed ticks). entryGap = sub steps a launched shooter needs free at the entrance."
+  "_notes": "Floe k uses floes[min(k, last)]. pieces includes seals. A crash moves the end of the round crashSeconds earlier."
 }

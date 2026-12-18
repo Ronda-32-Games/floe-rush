@@ -1,75 +1,61 @@
 /**
- * The game. It runs in fixed 1/60 s steps (ticks). The only player input is
- * "tapped column C at tick N", so a whole run is (seed, list of taps), encoded
- * as tick * 4 + column. The phone plays it and the server replays it with this
- * same file.
+ * The game. Fixed 1/60 s steps (ticks). The only input is "tapped cell (x, y) at
+ * tick N", encoded as tick * 64 + y * 8 + x, so a run is (seed, taps). The phone
+ * plays it and the server replays it with this same file.
  *
  * Rules:
- * - A 12x12 pixel picture sits inside a belt: the ring of cells around it.
- * - Below, 3 queue columns of colour shooters, each with an ammo count.
- * - Tapping a column sends its front shooter onto the belt (at most beltCap on the
- *   belt, and the entrance must be free).
- * - On the belt, each time a shooter passes a row or column it looks inward: if the
- *   first filled cell on that line has its colour, it clears it and uses one ammo.
- * - Out of ammo: it leaves. A full lap without a single hit: it goes back to the end
- *   of the column it came from (time lost, nothing else).
- * - The ammo of a picture's shooters equals its cells, so every picture can be cleared.
- * - Clear a picture and the next one comes in. The round lasts 60 s.
- * - Score: 10 per cell, +200 per picture, +10 per second under 30 s for that picture.
+ * - An ice floe of n x n cells holds penguins (1 cell) and seals (2 cells). Each
+ *   faces a direction; a seal faces along its body.
+ * - Tap a piece: if nothing is between its head and the edge in its direction, it
+ *   dives into the sea (penguin 10, seal 20). Otherwise it bonks and stays: the round
+ *   ends 3 s earlier.
+ * - Empty floe: +50 and the next, bigger floe comes in. Round: 60 s minus crashes.
+ * - Floes are built in reverse removal order, so every floe can be emptied.
  *
  * Integers only: identical in every JavaScript engine.
  */
 import type { Rules } from './config.ts';
 import { mix, mulberry32, type Rng } from './rng.ts';
-import { PICTURES, pictureCells } from './pictures.ts';
 
-export interface Shooter {
-  /** cell value of its colour (COLOR_KEYS index + 1) */
-  color: number;
-  ammo: number;
-}
+export type Dir = 0 | 1 | 2 | 3; // 0 up, 1 right, 2 down, 3 left
+export const DX = [0, 1, 0, -1] as const;
+export const DY = [-1, 0, 1, 0] as const;
 
-export interface BeltShooter extends Shooter {
-  /** sub step along the belt, 0 = entrance (bottom-left corner) */
-  pos: number;
-  /** column it came from (where it returns after an empty lap) */
-  col: number;
-  hit: boolean;
-  /** unique id for the renderer */
+export interface Piece {
   id: number;
+  kind: 'penguin' | 'seal';
+  /** head cell (the end that leads) */
+  x: number;
+  y: number;
+  dir: Dir;
+  /** 1 or 2: the tail is behind the head */
+  len: number;
 }
 
 export type SimEvent =
-  | { type: 'launch'; col: number; id: number; color: number }
-  | { type: 'shot'; id: number; color: number; pos: number; cx: number; cy: number; left: number }
-  | { type: 'spent'; id: number; color: number; pos: number }
-  | { type: 'back'; id: number; col: number; color: number; pos: number }
-  | { type: 'clear'; pic: number; bonus: number }
-  | { type: 'picture'; pic: number }
+  | { type: 'dive'; piece: Piece; points: number; n: number }
+  | { type: 'bonk'; piece: Piece; dist: number; blocker: number }
+  | { type: 'clear'; floe: number; bonus: number }
+  | { type: 'floe'; floe: number; n: number }
   | { type: 'end'; cause: 'time' };
-
-export type LaunchBlock = 'ended' | 'bad_col' | 'empty' | 'belt_full' | 'entrance';
 
 export interface GameState {
   readonly rules: Rules;
   readonly seed: number;
-  /** picture order of this seed (indexes into PICTURES) */
-  readonly order: number[];
   tick: number;
-  /** pictures started so far - 1 (index into order, wraps) */
-  picNo: number;
-  picIndex: number;
-  picStart: number;
-  grid: number[];
-  left: number;
-  cols: Shooter[][];
-  belt: BeltShooter[];
-  nextId: number;
+  /** index of the current floe (0-based) */
+  floeNo: number;
+  n: number;
+  pieces: Piece[];
+  /** cell → piece id (0 = empty), n x n */
+  board: number[];
+  endTick: number;
   score: number;
-  pics: number;
-  cells: number;
+  floes: number;
+  animals: number;
+  crashes: number;
   taps: number;
-  backs: number;
+  nextId: number;
   ended: boolean;
   endCause: 'time' | null;
   checksum: number;
@@ -77,7 +63,6 @@ export interface GameState {
   events: SimEvent[] | null;
 }
 
-// ---- checksum -----------------------------------------------------------
 function hashInt(h: number, v: number): number {
   h = Math.imul(h ^ (v & 0xff), 16777619);
   h = Math.imul(h ^ ((v >>> 8) & 0xff), 16777619);
@@ -85,190 +70,158 @@ function hashInt(h: number, v: number): number {
   return Math.imul(h ^ (v >>> 24), 16777619) >>> 0;
 }
 
-function shuffle<T>(a: T[], rnd: Rng): T[] {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    const t = a[i]!; a[i] = a[j]!; a[j] = t;
-  }
-  return a;
-}
-
-/** Shooters for a picture: each colour's cells split into chunks of ammoMin..ammoMax. */
-export function makeShooters(cells: readonly number[], rnd: Rng, r: Rules): Shooter[] {
-  const counts = new Map<number, number>();
-  for (const c of cells) if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
-  const out: Shooter[] = [];
-  const keys = [...counts.keys()].sort((a, b) => a - b);
-  for (const color of keys) {
-    let n = counts.get(color)!;
-    while (n > 0) {
-      let a = r.ammoMin + Math.floor(rnd() * (r.ammoMax - r.ammoMin + 1));
-      if (n <= r.ammoMax) a = n;
-      else a = Math.min(a, n - r.ammoMin);
-      out.push({ color, ammo: a });
-      n -= a;
-    }
-  }
-  return shuffle(out, rnd);
-}
-
-function loadPicture(s: GameState) {
-  const r = s.rules;
-  s.picIndex = s.order[s.picNo % s.order.length]!;
-  s.grid = pictureCells(PICTURES[s.picIndex]!);
-  s.left = s.grid.reduce((n, c) => n + (c ? 1 : 0), 0);
-  const rnd = mulberry32(mix(s.seed, s.picNo + 1));
-  const shooters = makeShooters(s.grid, rnd, r);
-  s.cols = Array.from({ length: r.columns }, () => [] as Shooter[]);
-  shooters.forEach((sh, i) => s.cols[i % r.columns]!.push(sh));
-  s.picStart = s.tick;
-  emit(s, { type: 'picture', pic: s.picIndex });
-}
-
-export function newGame(seed: number, rules: Rules, withEvents = false): GameState {
-  const rnd = mulberry32(seed >>> 0);
-  const order = shuffle(PICTURES.map((_, i) => i), rnd);
-  const s: GameState = {
-    rules, seed: seed >>> 0, order,
-    tick: 0, picNo: 0, picIndex: 0, picStart: 0, grid: [], left: 0, cols: [], belt: [], nextId: 1,
-    score: 0, pics: 0, cells: 0, taps: 0, backs: 0,
-    ended: false, endCause: null, checksum: hashInt(0x811c9dc5, seed >>> 0),
-    events: withEvents ? [] : null,
-  };
-  loadPicture(s);
-  return s;
-}
-
 function emit(s: GameState, e: SimEvent) {
   if (s.events) s.events.push(e);
 }
 
-// ---- belt geometry ------------------------------------------------------
-/** Ring cell (column, row) for ring index ri; -1 and gridN are the ring around the picture. */
-export function ringCell(ri: number, r: Rules): [number, number] {
-  const N = r.gridN, per = N + 1;
-  const i = ((ri % (4 * per)) + 4 * per) % (4 * per);
-  const side = Math.floor(i / per), j = i % per;
-  switch (side) {
-    case 0: return j === 0 ? [-1, N] : [j - 1, N];
-    case 1: return j === 0 ? [N, N] : [N, N - j];
-    case 2: return j === 0 ? [N, -1] : [N - j, -1];
-    default: return j === 0 ? [-1, -1] : [-1, j - 1];
-  }
+/** Cells of a piece, head first. */
+export function cellsOf(p: Piece): [number, number][] {
+  const out: [number, number][] = [[p.x, p.y]];
+  for (let i = 1; i < p.len; i++) out.push([p.x - DX[p.dir] * i, p.y - DY[p.dir] * i]);
+  return out;
 }
 
-/** Field point of a belt position (fractional sub steps allowed), for drawing. */
-export function beltPoint(pos: number, r: Rules): { x: number; y: number } {
-  const p = pos / r.sub - 0.5;
-  const i = Math.floor(p), f = p - i;
-  const [ax, ay] = ringCell(i, r), [bx, by] = ringCell(i + 1, r);
-  return {
-    x: r.gridX + (ax + (bx - ax) * f + 0.5) * r.cell,
-    y: r.gridY + (ay + (by - ay) * f + 0.5) * r.cell,
+/** Cells from the head to the edge (exclusive of the piece). */
+export function pathOf(p: Piece, n: number): [number, number][] {
+  const out: [number, number][] = [];
+  let x = p.x + DX[p.dir], y = p.y + DY[p.dir];
+  while (x >= 0 && y >= 0 && x < n && y < n) { out.push([x, y]); x += DX[p.dir]; y += DY[p.dir]; }
+  return out;
+}
+
+export interface FloeSpec { n: number; pieces: number; seals: number }
+
+export function specFor(floeNo: number, r: Rules): FloeSpec {
+  return r.floes[Math.min(floeNo, r.floes.length - 1)]!;
+}
+
+/**
+ * Builds a floe in reverse removal order: each new piece's path to the edge avoids all
+ * pieces placed before it (those leave after it), so removing them newest-first always
+ * works. Placements that block earlier pieces' paths are preferred, to make chains.
+ */
+export function makeFloe(spec: FloeSpec, rnd: Rng, firstId: number): Piece[] {
+  const n = spec.n;
+  const occ = new Array<number>(n * n).fill(0);
+  const placed: Piece[] = [];
+  const paths: Set<number>[] = [];
+  let seals = spec.seals;
+  for (let k = 0; k < spec.pieces; k++) {
+    const wantSeal = seals > 0 && rnd() < seals / (spec.pieces - k);
+    let best: Piece | null = null, bestScore = -1;
+    for (let tries = 0; tries < 40; tries++) {
+      const len = wantSeal ? 2 : 1;
+      const dir = Math.floor(rnd() * 4) as Dir;
+      const x = Math.floor(rnd() * n), y = Math.floor(rnd() * n);
+      const p: Piece = { id: firstId + k, kind: len === 2 ? 'seal' : 'penguin', x, y, dir, len };
+      const cells = cellsOf(p);
+      if (cells.some(([cx, cy]) => cx < 0 || cy < 0 || cx >= n || cy >= n || occ[cy * n + cx])) continue;
+      if (pathOf(p, n).some(([cx, cy]) => occ[cy * n + cx])) continue;
+      let blocks = 0;
+      for (const ps of paths) if (cells.some(([cx, cy]) => ps.has(cy * n + cx))) blocks++;
+      const score = blocks * 4 + Math.floor(rnd() * 3);
+      if (score > bestScore) { best = p; bestScore = score; }
+    }
+    if (!best) continue;
+    if (best.len === 2) seals--;
+    for (const [cx, cy] of cellsOf(best)) occ[cy * n + cx] = best.id;
+    placed.push(best);
+    paths.push(new Set(pathOf(best, n).map(([cx, cy]) => cy * n + cx)));
+  }
+  // shuffle ids so the build order does not show in the array order
+  return placed.sort((a, b) => ((mix(a.id, 7) >>> 0) - (mix(b.id, 7) >>> 0)));
+}
+
+function loadFloe(s: GameState) {
+  const spec = specFor(s.floeNo, s.rules);
+  const rnd = mulberry32(mix(s.seed, s.floeNo + 1));
+  s.n = spec.n;
+  s.pieces = makeFloe(spec, rnd, s.nextId);
+  s.nextId += spec.pieces;
+  s.board = new Array<number>(s.n * s.n).fill(0);
+  for (const p of s.pieces) for (const [x, y] of cellsOf(p)) s.board[y * s.n + x] = p.id;
+  emit(s, { type: 'floe', floe: s.floeNo, n: s.n });
+}
+
+export function newGame(seed: number, rules: Rules, withEvents = false): GameState {
+  const s: GameState = {
+    rules, seed: seed >>> 0, tick: 0, floeNo: 0, n: 0, pieces: [], board: [],
+    endTick: rules.maxRunTicks, score: 0, floes: 0, animals: 0, crashes: 0, taps: 0, nextId: 1,
+    ended: false, endCause: null, checksum: hashInt(0x811c9dc5, seed >>> 0),
+    events: withEvents ? [] : null,
   };
+  loadFloe(s);
+  return s;
 }
 
-/** Index of the first filled cell a shooter at pos sees, or -1 (not at a line, or line empty). */
-export function targetAt(s: GameState, pos: number): number {
-  const r = s.rules, N = r.gridN;
-  if (pos % r.sub !== r.sub >> 1) return -1;
-  const ri = Math.floor(pos / r.sub), per = N + 1;
-  const side = Math.floor(ri / per), j = ri % per;
-  if (j === 0) return -1;
-  const g = s.grid;
-  switch (side) {
-    case 0: { const c = j - 1; for (let y = N - 1; y >= 0; y--) if (g[y * N + c]) return y * N + c; return -1; }
-    case 1: { const y = N - j; for (let x = N - 1; x >= 0; x--) if (g[y * N + x]) return y * N + x; return -1; }
-    case 2: { const c = N - j; for (let y = 0; y < N; y++) if (g[y * N + c]) return y * N + c; return -1; }
-    default: { const y = j - 1; for (let x = 0; x < N; x++) if (g[y * N + x]) return y * N + x; return -1; }
+/** Piece at a cell, or null. */
+export function pieceAt(s: GameState, x: number, y: number): Piece | null {
+  if (x < 0 || y < 0 || x >= s.n || y >= s.n) return null;
+  const id = s.board[y * s.n + x]!;
+  return id ? s.pieces.find(p => p.id === id) ?? null : null;
+}
+
+/** Distance to the first blocker on the path (cells), or -1 if the path is clear. */
+export function blockedAt(s: GameState, p: Piece): { dist: number; blocker: number } | null {
+  let d = 0;
+  for (const [x, y] of pathOf(p, s.n)) {
+    d++;
+    const id = s.board[y * s.n + x]!;
+    if (id) return { dist: d - 1, blocker: id };
   }
-}
-
-// ---- input --------------------------------------------------------------
-export function launchBlock(s: GameState, col: number): LaunchBlock | null {
-  if (s.ended) return 'ended';
-  if (!Number.isInteger(col) || col < 0 || col >= s.rules.columns) return 'bad_col';
-  if (!s.cols[col]!.length) return 'empty';
-  if (s.belt.length >= s.rules.beltCap) return 'belt_full';
-  if (s.belt.some(b => b.pos < s.rules.entryGap)) return 'entrance';
   return null;
 }
 
-/** Tap a column: sends its front shooter onto the belt. false = no effect. */
-export function tap(s: GameState, col: number): boolean {
-  if (launchBlock(s, col)) return false;
-  const sh = s.cols[col]!.shift()!;
-  const b: BeltShooter = { ...sh, pos: 0, col, hit: false, id: s.nextId++ };
-  s.belt.push(b);
+/** Tap a cell (x, y). false = no effect (empty cell or ended). */
+export function tap(s: GameState, x: number, y: number): boolean {
+  if (s.ended) return false;
+  const p = pieceAt(s, x, y);
+  if (!p) return false;
+  const r = s.rules;
   s.taps++;
-  s.checksum = hashInt(hashInt(s.checksum, s.tick), col);
-  emit(s, { type: 'launch', col, id: b.id, color: b.color });
+  s.checksum = hashInt(hashInt(s.checksum, s.tick), y * 8 + x);
+  const block = blockedAt(s, p);
+  if (block) {
+    s.crashes++;
+    s.endTick -= r.crashTicks;
+    emit(s, { type: 'bonk', piece: { ...p }, dist: block.dist, blocker: block.blocker });
+    if (s.tick >= s.endTick) finish(s);
+    return true;
+  }
+  const points = p.kind === 'seal' ? r.sealPoints : r.penguinPoints;
+  for (const [cx, cy] of cellsOf(p)) s.board[cy * s.n + cx] = 0;
+  s.pieces = s.pieces.filter(q => q.id !== p.id);
+  s.score += points;
+  s.animals++;
+  emit(s, { type: 'dive', piece: { ...p }, points, n: s.n });
+  if (!s.pieces.length) {
+    s.score += r.floeBonus;
+    s.floes++;
+    s.checksum = hashInt(hashInt(s.checksum, s.tick), s.score);
+    emit(s, { type: 'clear', floe: s.floeNo, bonus: r.floeBonus });
+    s.floeNo++;
+    loadFloe(s);
+  }
   return true;
 }
 
-// ---- step ---------------------------------------------------------------
-function moveOne(s: GameState, b: BeltShooter): 'stay' | 'gone' {
-  const r = s.rules;
-  b.pos++;
-  if (b.pos >= r.lap) {
-    if (!b.hit) {
-      s.backs++;
-      s.cols[b.col]!.push({ color: b.color, ammo: b.ammo });
-      emit(s, { type: 'back', id: b.id, col: b.col, color: b.color, pos: b.pos });
-      return 'gone';
-    }
-    b.pos = 0;
-    b.hit = false;
-  }
-  const t = targetAt(s, b.pos);
-  if (t >= 0 && s.grid[t] === b.color) {
-    s.grid[t] = 0;
-    s.left--;
-    s.cells++;
-    s.score += r.cellPoints;
-    b.ammo--;
-    b.hit = true;
-    emit(s, { type: 'shot', id: b.id, color: b.color, pos: b.pos, cx: t % r.gridN, cy: Math.floor(t / r.gridN), left: b.ammo });
-    if (b.ammo <= 0) {
-      emit(s, { type: 'spent', id: b.id, color: b.color, pos: b.pos });
-      return 'gone';
-    }
-  }
-  return 'stay';
+function finish(s: GameState) {
+  s.ended = true;
+  s.endCause = 'time';
+  s.checksum = hashInt(hashInt(s.checksum, s.score), s.tick);
+  emit(s, { type: 'end', cause: 'time' });
 }
 
 /** Advance one tick. */
 export function step(s: GameState): void {
   if (s.ended) return;
-  const r = s.rules;
   s.tick++;
-  for (let k = 0; k < r.beltSpeed; k++) {
-    const keep: BeltShooter[] = [];
-    for (const b of s.belt) if (moveOne(s, b) === 'stay') keep.push(b);
-    s.belt = keep;
-  }
-  if (s.left <= 0) {
-    const limit = r.speedBonusSeconds * r.tickHz;
-    const bonus = r.picBonus + Math.floor((Math.max(0, limit - (s.tick - s.picStart)) * r.speedBonusPerSec) / r.tickHz);
-    s.score += bonus;
-    s.pics++;
-    s.checksum = hashInt(hashInt(s.checksum, s.tick), s.score);
-    emit(s, { type: 'clear', pic: s.picIndex, bonus });
-    s.picNo++;
-    s.belt = [];
-    loadPicture(s);
-  }
-  if (s.tick >= r.maxRunTicks) {
-    s.ended = true;
-    s.endCause = 'time';
-    s.checksum = hashInt(hashInt(s.checksum, s.score), s.tick);
-    emit(s, { type: 'end', cause: 'time' });
-  }
+  if (s.tick >= s.endTick) finish(s);
 }
 
 /** Seconds left in the round (for the HUD). */
 export function secondsLeft(s: GameState): number {
-  return Math.max(0, Math.ceil((s.rules.maxRunTicks - s.tick) / s.rules.tickHz));
+  return Math.max(0, Math.ceil((s.endTick - s.tick) / s.rules.tickHz));
 }
 
 export interface Result {
@@ -276,12 +229,11 @@ export interface Result {
   seed: number;
   /** the score */
   score: number;
-  /** pictures completed (tie-break) */
-  pics: number;
-  cells: number;
+  /** floes emptied (tie-break) */
+  floes: number;
+  animals: number;
+  crashes: number;
   taps: number;
-  /** shooters sent back after an empty lap */
-  backs: number;
   cause: 'time';
   ticks: number;
   checksum: number;
@@ -289,25 +241,22 @@ export interface Result {
 
 export function resultOf(s: GameState): Result {
   return {
-    rulesVersion: s.rules.rulesVersion,
-    seed: s.seed,
-    score: s.score,
-    pics: s.pics,
-    cells: s.cells,
-    taps: s.taps,
-    backs: s.backs,
-    cause: 'time',
-    ticks: s.tick,
-    checksum: s.checksum >>> 0,
+    rulesVersion: s.rules.rulesVersion, seed: s.seed, score: s.score, floes: s.floes, animals: s.animals,
+    crashes: s.crashes, taps: s.taps, cause: 'time', ticks: s.tick, checksum: s.checksum >>> 0,
   };
 }
 
-/** Ranking: score, then pictures completed. */
-export function compareResults(a: Pick<Result, 'score' | 'pics'>, b: Pick<Result, 'score' | 'pics'>): number {
-  return b.score - a.score || b.pics - a.pics;
+/** Ranking: score, then floes emptied. */
+export function compareResults(a: Pick<Result, 'score' | 'floes'>, b: Pick<Result, 'score' | 'floes'>): number {
+  return b.score - a.score || b.floes - a.floes;
 }
 
 // ---- tap encoding (S8) ---------------------------------------------------
-export const TAP_COLS = 4;
-export const encodeTap = (tick: number, col: number) => tick * TAP_COLS + col;
-export const decodeTap = (v: number) => ({ tick: Math.floor(v / TAP_COLS), col: v % TAP_COLS });
+export const TAP_CELLS = 64;
+export const encodeTap = (tick: number, x: number, y: number) => tick * TAP_CELLS + y * 8 + x;
+export const decodeTap = (v: number) => ({ tick: Math.floor(v / TAP_CELLS), x: v % 8, y: Math.floor((v % TAP_CELLS) / 8) });
+
+/** Pieces that can dive right now. */
+export function freePieces(s: GameState): Piece[] {
+  return s.pieces.filter(p => !blockedAt(s, p));
+}
