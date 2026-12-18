@@ -1,9 +1,9 @@
 /**
  * Cliente: entrada, bucle de pasos fijos, HUD y pantallas.
- * A tap picks a queue column; it is applied on the next tick, like the server
- * replay: tick N → tap(col) → step(). Only taps with an effect are recorded.
+ * A tap picks a floe cell; it is applied on the next tick, like the server
+ * replay: tick N → tap(x, y) → step(). Only taps with an effect are recorded.
  */
-import { compareResults, encodeTap, launchBlock, newGame, RULES, resultOf, secondsLeft, step, tap, type GameState, type Result } from '../rules/index.ts';
+import { compareResults, encodeTap, newGame, pieceAt, RULES, resultOf, secondsLeft, step, tap, type GameState, type Result } from '../rules/index.ts';
 import { API_URL, haptic, initTelegram, readTestMode, storage, tg } from './env.ts';
 import { dailyAvailable, type DailyState, finishDaily, startDaily } from './api.ts';
 import { makeTracker } from './track.ts';
@@ -31,8 +31,8 @@ type Phase = 'menu' | 'loading' | 'tutorial' | 'playing' | 'ending' | 'paused' |
 let phase: Phase = 'menu';
 let s: GameState = newGame(mode.seed ?? 7, rules, true);
 let taps: number[] = [];
-let pendingCol: number | null = null;
-const shots = { n: 0 };
+let pendingCell: { x: number; y: number } | null = null;
+const combo = { n: 0 };
 let daily: { token: string; day: string } | null = null;
 let startedAt = 0;
 renderer.reset(s);
@@ -58,7 +58,7 @@ function newSeed(): number {
 
 function begin(seed: number) {
   s = newGame(seed, rules, true);
-  taps = []; pendingCol = null; shots.n = 0; acc = START_ACC(DT); last = performance.now();
+  taps = []; pendingCell = null; combo.n = 0; acc = START_ACC(DT); last = performance.now();
   fpsMin = 999; fps = 0; frameStats.reset();
   renderer.reset(s);
   startedAt = Date.now();
@@ -69,7 +69,7 @@ function begin(seed: number) {
 
 async function beginDaily() {
   if (!dailyAvailable(mode)) {
-    $('m-note').textContent = mode.noRecord ? 'No Daily in test runs (seed).' : 'Open Loopix from Telegram to play the Daily.';
+    $('m-note').textContent = mode.noRecord ? 'No Daily in test runs (seed).' : 'Open Floe Rush from Telegram to play the Daily.';
     return;
   }
   if (maybeTutorial(() => { void beginDaily(); })) return;
@@ -106,7 +106,7 @@ let tut: TutorialRun | null = null;
 let afterTut: (() => void) | null = null;
 let plan: TutorialPlan | null | undefined;
 /** se muestra antes de la primera partida: si no hay marca en el teléfono ni en el servidor */
-let tutorialSeen = mode.tutorial ? false : !!store.get<boolean>('lx.tutorial');
+let tutorialSeen = mode.tutorial ? false : !!store.get<boolean>('fr.tutorial');
 if (!mode.tutorial && track.on) void track.tutorialDone().then(d => { if (d) tutorialSeen = true; });
 let forceTut = mode.tutorial;
 
@@ -135,7 +135,7 @@ function endTutorial(skipped: boolean) {
   $('hud').hidden = false;
   if (!tutorialSeen) {
     tutorialSeen = true;
-    store.set('lx.tutorial', true);
+    store.set('fr.tutorial', true);
     track.tutorial(skipped ? 'tutorial_skip' : 'tutorial_done');
   }
   const next = afterTut;
@@ -152,7 +152,9 @@ function tutorialFrame() {
   TUT.finger.classList.toggle('press', soon || t.tapFlash > 0);
   TUT.finger.classList.toggle('flash', t.tapFlash > 0);
   TUT.finger.hidden = t.done;
-  TUT.finger.style.transform = `translateX(${(t.nextCol - 1) * 25}vw)`;
+  const at = renderer.screenOf(t.s, t.next.x, t.next.y);
+  TUT.finger.style.left = `${at.x}px`;
+  TUT.finger.style.top = `${at.y}px`;
 }
 
 /** Botón del Daily con los intentos que quedan (DEC-052: 3 por día). Siempre visible: sin datos dice "Daily". */
@@ -187,7 +189,7 @@ async function finish() {
   setTimeout(() => { again.disabled = menu.disabled = false; }, 800);
 
   $('r-score').textContent = `${r.score} points`;
-  $('r-line').textContent = `${r.pics} ${r.pics === 1 ? 'picture' : 'pictures'} · ${r.cells} cells`;
+  $('r-line').textContent = `${r.floes} ${r.floes === 1 ? 'floe' : 'floes'} · ${r.animals} in the sea · ${r.crashes} ${r.crashes === 1 ? 'crash' : 'crashes'}`;
   $('r-mode').textContent = daily ? `Daily ${daily.day}` : mode.noRecord ? 'Test run (no record)' : 'Practice';
   $('r-best').textContent = '';
   social.hideResult();
@@ -216,38 +218,28 @@ async function finish() {
 }
 
 function savePracticeBest(r: Result) {
-  const best = store.get<{ score: number; pics: number }>('lx.best');
+  const best = store.get<{ score: number; floes: number }>('fr.best');
   const better = !best || compareResults(r, best) < 0;
-  if (better) store.set('lx.best', { score: r.score, pics: r.pics });
+  if (better) store.set('fr.best', { score: r.score, floes: r.floes });
   const b = better ? r : best!;
   $('r-best').textContent = better && best ? 'New best!' : `Best: ${b.score} pts`;
 }
 
 // ---- entrada ------------------------------------------------------------
-/** A tap that cannot launch gives the rubber "thunk" and shakes the column. */
-function refuse(col: number) {
-  sound.play({ cue: 'thunk' });
-  renderer.blocked(col);
-  haptic('bad');
+/** Taps on empty ice do nothing (and are not recorded). */
+function pressCell(c: { x: number; y: number } | null) {
+  if (c && pieceAt(s, c.x, c.y)) pendingCell = c;
 }
 
-function pressCol(col: number) {
-  if (col < 0) return;
-  const why = launchBlock(s, col);
-  if (why && why !== 'ended') refuse(col);
-  else if (!why) pendingCol = col;
-}
-
-function onPress(e: Event, col = -1) {
+function onPress(e: Event, cell: { x: number; y: number } | null = null) {
   if (phase === 'tutorial') { e.preventDefault(); endTutorial(!tut?.done); return; }
-  if (phase === 'playing') { pressCol(col); e.preventDefault(); }
+  if (phase === 'playing') { pressCell(cell); e.preventDefault(); }
   else if (phase === 'paused') { phase = 'playing'; sound.setMode('play'); last = performance.now(); acc = START_ACC(DT); show(null); e.preventDefault(); }
 }
-$('c').addEventListener('pointerdown', e => { if (e.isPrimary) onPress(e, renderer.colAt(e.clientX, e.clientY, s)); });
+$('c').addEventListener('pointerdown', e => { if (e.isPrimary) onPress(e, renderer.cellAt(e.clientX, e.clientY, s)); });
 $('pause').addEventListener('pointerdown', onPress);
 $('tut').addEventListener('pointerdown', onPress);
-const KEYS: Record<string, number> = { Digit1: 0, Digit2: 1, Digit3: 2, ArrowLeft: 0, ArrowDown: 1, ArrowRight: 2 };
-addEventListener('keydown', e => { if (e.code in KEYS) onPress(e, KEYS[e.code]!); else if (e.code === 'Space' && phase !== 'playing') onPress(e); });
+addEventListener('keydown', e => { if (e.code === 'Space' && phase !== 'playing') onPress(e); });
 
 $('b-practice').onclick = beginPractice;
 $('b-daily').onclick = () => { void beginDaily(); };
@@ -289,7 +281,7 @@ soundLink.onclick = (e) => { e.preventDefault(); sound.setEnabled(!sound.enabled
 function pause() {
   if (phase !== 'playing') return;
   phase = 'paused';
-  pendingCol = null;
+  pendingCell = null;
   track.add('pause');
   sound.setMode('menu');
   show('pause');
@@ -312,11 +304,10 @@ function frame(now: number) {
     if (d > PAUSE_GAP_S) { pause(); d = 0; }
     const adv = advance(acc, d, DT); acc = adv.acc;
     for (let i = 0; i < adv.steps && !s.ended; i++) {
-      if (pendingCol !== null) {
-        const col = pendingCol, t = s.tick;
-        pendingCol = null;
-        if (tap(s, col)) taps.push(encodeTap(t, col));
-        else refuse(col);
+      if (pendingCell !== null) {
+        const c = pendingCell, t = s.tick;
+        pendingCell = null;
+        if (tap(s, c.x, c.y)) taps.push(encodeTap(t, c.x, c.y));
       }
       step(s);
       drainEvents();
@@ -336,9 +327,10 @@ function drainEvents() {
   if (!evs.length) return;
   for (const e of evs) {
     if (e.type === 'clear') haptic('good');
-    else if (e.type === 'launch') haptic('tap');
+    else if (e.type === 'dive') haptic('tap');
+    else if (e.type === 'bonk') haptic('bad');
   }
-  for (const c of cuesFor(evs, shots)) sound.play(c);
+  for (const c of cuesFor(evs, combo)) sound.play(c);
   renderer.onEvents(evs, s);
   evs.length = 0;
 }
@@ -358,10 +350,10 @@ const H = { sc: $('h-sc'), st: $('h-st'), ms: $('ms') };
 function hud() {
   H.sc.textContent = String(s.score);
   const left = secondsLeft(s);
-  H.st.textContent = `0:${String(left).padStart(2, '0')}${s.pics ? ` · ${s.pics} done` : ''}`;
+  H.st.textContent = `0:${String(left).padStart(2, '0')}${s.floes ? ` · ${s.floes} ${s.floes === 1 ? 'floe' : 'floes'}` : ''}`;
   H.st.classList.toggle('hurry', left <= 10 && phase === 'playing');
   if (mode.test) {
-    H.ms.textContent = `fps ${fps.toFixed(0)} · min ${fpsMin === 999 ? '—' : fpsMin.toFixed(0)} · seed ${s.seed} · tick ${s.tick} · taps ${taps.length} · belt ${s.belt.length} · backs ${s.backs} · ${s.checksum.toString(16)}`;
+    H.ms.textContent = `fps ${fps.toFixed(0)} · min ${fpsMin === 999 ? '—' : fpsMin.toFixed(0)} · seed ${s.seed} · tick ${s.tick} · taps ${taps.length} · n ${s.n} · left ${s.pieces.length} · crashes ${s.crashes} · ${s.checksum.toString(16)}`;
     const f = frameStats.summary(), cv = $<HTMLCanvasElement>('c');
     H.ms.textContent += ` · ${f.hz}Hz · slow ${f.slow} · worst ${f.worstMs}ms · uneven ${f.uneven} · ${cv.width}x${cv.height}@${devicePixelRatio} · ${gpu}`;
   }
@@ -369,9 +361,9 @@ function hud() {
 
 // Gancho para pruebas automáticas (solo en modo de prueba).
 if (mode.test) {
-  (globalThis as unknown as { __lx: unknown }).__lx = {
+  (globalThis as unknown as { __fr: unknown }).__fr = {
     get s() { return s; }, get taps() { return taps; }, get phase() { return phase; },
-    press(col: number) { if (phase === 'playing') pressCol(col); },
+    press(x: number, y: number) { if (phase === 'playing') pressCell({ x, y }); },
     sound,
   };
 }

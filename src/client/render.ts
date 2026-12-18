@@ -1,39 +1,41 @@
 /**
- * Renderer: sunny candy-factory look (brief Look identity). It only reads the state:
- * nothing here changes the game, so Math.random is fine here.
+ * Renderer: crisp polar morning (brief Look identity). Penguins, seals, ice and water
+ * are drawn in code. It only reads the state, so Math.random is fine here.
  */
-import { beltPoint, COLOR_KEYS, PALETTE, PICTURES, ringCell, type GameState, type SimEvent } from '../rules/index.ts';
+import { blockedAt, cellsOf, DX, DY, type GameState, type Piece, type SimEvent } from '../rules/index.ts';
 
 export const LOOK = {
-  bg: '#FFF1CF', panel: '#FFFFFF', ink: '#3A2747', primary: '#FF4F9A', accent: '#19B8A8',
-  belt: '#5B4A66', tread: '#7A6886',
+  sky: '#CFEFFF', panel: '#FFFFFF', ink: '#12324F', primary: '#FF7A2F', accent: '#2F6FED',
+  sea: '#2F6FED', seaDeep: '#1D4FB8', ice: '#F4FCFF', iceEdge: '#9FDDF5', seal: '#8FA6B8',
 };
-const TITLE = '"Silkscreen", ui-monospace, monospace';
+const TITLE = '"Lilita One", "Nunito", system-ui, sans-serif';
+const FLOE = { top: 250, size: 600 };
 
-/** Queue layout in field units. */
-export const QUEUE = { top: 770, bottom: 1230, cx: [180, 360, 540], w: 170, frontY: 860, gap: 96 };
-
-const colorOf = (v: number) => PALETTE[COLOR_KEYS[v - 1]!] ?? '#999';
-
-interface Beam { x1: number; y1: number; x2: number; y2: number; life: number; c: string }
-interface Spark { x: number; y: number; vx: number; vy: number; life: number; c: string; size: number }
+interface Dive { p: Piece; n: number; t: number; dur: number; splashed: boolean }
+interface Bonk { dist: number; t: number }
+interface Drop { x: number; y: number; vx: number; vy: number; life: number; c: string; size: number }
+interface Ring { x: number; y: number; t: number }
 interface Floater { x: number; y: number; txt: string; life: number; c: string; size: number }
+
+export function geom(n: number) {
+  const cell = Math.min(96, Math.floor(FLOE.size / n));
+  return { cell, x0: 360 - (n * cell) / 2, y0: FLOE.top + (FLOE.size - n * cell) / 2 };
+}
 
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private W = 0; private H = 0; private dpr = 1;
   private k = 1; private ox = 0; private oy = 0;
   private t = 0;
-  private beams: Beam[] = [];
-  private sparks: Spark[] = [];
+  private dives: Dive[] = [];
+  private bonks = new Map<number, Bonk>();
+  private drops: Drop[] = [];
+  private rings: Ring[] = [];
   private floaters: Floater[] = [];
-  /** per column: launch pop (1 → 0) and blocked shake (1 → 0) */
-  private pop = [0, 0, 0];
-  private nope = [0, 0, 0];
-  private picIn = 0;
-  private flash = 0;
-  /** the picture as it started (for the faint ghost of cleared cells) */
-  private ghost: number[] = [];
+  private floeIn = 0;
+  private shake = 0;
+  /** penguin that hops before the first tap */
+  private hint: number | null = null;
 
   constructor(private cv: HTMLCanvasElement) {
     this.ctx = cv.getContext('2d', { alpha: false })!;
@@ -47,260 +49,272 @@ export class Renderer {
     this.cv.width = Math.round(this.W * this.dpr); this.cv.height = Math.round(this.H * this.dpr);
   }
 
-  private fit(fieldW: number, fieldH: number) {
-    this.k = Math.min(this.W / fieldW, this.H / fieldH);
-    this.ox = (this.W / this.k - fieldW) / 2;
-    this.oy = (this.H / this.k - fieldH) / 2;
+  private fit(s: GameState) {
+    this.k = Math.min(this.W / s.rules.fieldW, this.H / s.rules.fieldH);
+    this.ox = (this.W / this.k - s.rules.fieldW) / 2;
+    this.oy = (this.H / this.k - s.rules.fieldH) / 2;
   }
 
-  reset(s: GameState) {
-    this.beams = []; this.sparks = []; this.floaters = [];
-    this.pop = [0, 0, 0]; this.nope = [0, 0, 0]; this.flash = 0;
-    this.ghost = s.grid.slice();
-    this.picIn = 1;
+  reset(_s: GameState) {
+    this.dives = []; this.bonks.clear(); this.drops = []; this.rings = []; this.floaters = [];
+    this.floeIn = 1; this.shake = 0; this.hint = null;
   }
 
-  /** Queue column under a screen point, or -1. */
-  colAt(clientX: number, clientY: number, s: GameState): number {
-    this.fit(s.rules.fieldW, s.rules.fieldH);
-    const x = clientX / this.k - this.ox, y = clientY / this.k - this.oy;
-    if (y < QUEUE.top - 30 || y > QUEUE.bottom + 40) return -1;
-    if (x < 0 || x > s.rules.fieldW) return -1;
-    return x < 270 ? 0 : x < 450 ? 1 : 2;
+  /** Floe cell under a screen point, or null. */
+  cellAt(clientX: number, clientY: number, s: GameState): { x: number; y: number } | null {
+    this.fit(s);
+    const fx = clientX / this.k - this.ox, fy = clientY / this.k - this.oy;
+    const g = geom(s.n);
+    const x = Math.floor((fx - g.x0) / g.cell), y = Math.floor((fy - g.y0) / g.cell);
+    return x >= 0 && y >= 0 && x < s.n && y < s.n ? { x, y } : null;
   }
 
-  /** A tap that could not launch: shake that column. */
-  blocked(col: number) { if (col >= 0 && col < 3) this.nope[col] = 1; }
-
-  private cellCenter(s: GameState, cx: number, cy: number) {
-    const r = s.rules;
-    return { x: r.gridX + (cx + 0.5) * r.cell, y: r.gridY + (cy + 0.5) * r.cell };
+  /** Screen point of a cell centre (for the tutorial finger). */
+  screenOf(s: GameState, x: number, y: number): { x: number; y: number } {
+    this.fit(s);
+    const g = geom(s.n);
+    return { x: (g.x0 + (x + 0.5) * g.cell + this.ox) * this.k, y: (g.y0 + (y + 0.5) * g.cell + this.oy) * this.k };
   }
 
   onEvents(evs: SimEvent[], s: GameState) {
     for (const e of evs) {
       switch (e.type) {
-        case 'launch': this.pop[e.col] = 1; break;
-        case 'shot': {
-          const a = beltPoint(e.pos, s.rules), b = this.cellCenter(s, e.cx, e.cy), c = colorOf(e.color);
-          this.beams.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, life: 0.16, c });
-          this.burst(b.x, b.y, c, 6, 160, 5);
+        case 'dive': {
+          const g = geom(e.n);
+          const toEdge = e.piece.dir === 0 ? e.piece.y + 1 : e.piece.dir === 1 ? e.n - e.piece.x : e.piece.dir === 2 ? e.n - e.piece.y : e.piece.x + 1;
+          const px = (toEdge + 0.6) * g.cell;
+          this.dives.push({ p: e.piece, n: e.n, t: 0, dur: Math.max(0.12, px / 1500), splashed: false });
+          this.hint = null;
           break;
         }
-        case 'spent': {
-          const a = beltPoint(e.pos, s.rules);
-          this.burst(a.x, a.y, colorOf(e.color), 10, 220, 6);
-          break;
-        }
-        case 'back': {
-          this.floaters.push({ x: QUEUE.cx[e.col]!, y: QUEUE.top + 10, txt: 'BACK', life: 0.9, c: LOOK.ink, size: 22 });
+        case 'bonk': {
+          this.bonks.set(e.piece.id, { dist: e.dist, t: 0 });
+          this.floaters.push({ x: 360 + (Math.random() - 0.5) * 220, y: 150 + Math.random() * 30, txt: '-3 s', life: 1, c: '#E8323C', size: 54 });
+          this.shake = 0.5;
+          this.hint = null;
           break;
         }
         case 'clear': {
-          const r = s.rules, mid = { x: r.gridX + (r.gridN * r.cell) / 2, y: r.gridY + (r.gridN * r.cell) / 2 };
-          this.floaters.push({ x: mid.x, y: mid.y - 20, txt: 'CLEAR!', life: 1.4, c: LOOK.primary, size: 64 });
-          this.floaters.push({ x: mid.x, y: mid.y + 50, txt: `+${e.bonus}`, life: 1.4, c: LOOK.accent, size: 36 });
-          for (const k of Object.values(PALETTE)) this.burst(mid.x, mid.y, k, 8, 520, 8);
-          this.flash = 0.5;
+          this.floaters.push({ x: 360, y: FLOE.top + FLOE.size / 2, txt: 'FLOE CLEAR!', life: 1.3, c: LOOK.primary, size: 62 });
+          this.floaters.push({ x: 360, y: FLOE.top + FLOE.size / 2 + 66, txt: `+${e.bonus}`, life: 1.3, c: LOOK.accent, size: 40 });
           break;
         }
-        case 'picture': this.ghost = s.grid.slice(); this.picIn = 1; break;
+        case 'floe': this.floeIn = 1; break;
       }
     }
+    void s;
   }
 
-  private burst(x: number, y: number, c: string, n: number, speed: number, size: number) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
-      this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, c, size });
+  private splash(x: number, y: number) {
+    this.rings.push({ x, y, t: 0 });
+    for (let i = 0; i < 12; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 260 + Math.random() * 260;
+      this.drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.6 + Math.random() * 0.3, c: i % 3 ? '#FFFFFF' : '#9FDDF5', size: 6 + Math.random() * 5 });
     }
   }
 
   draw(s: GameState, dtS: number) {
-    const c = this.ctx, r = s.rules;
+    const c = this.ctx;
     this.t += dtS;
-    this.fit(r.fieldW, r.fieldH);
-    for (let i = 0; i < 3; i++) { this.pop[i] = Math.max(0, this.pop[i]! - dtS * 5); this.nope[i] = Math.max(0, this.nope[i]! - dtS * 3); }
-    this.picIn = Math.max(0, this.picIn - dtS * 3);
-    this.flash = Math.max(0, this.flash - dtS * 2);
+    this.fit(s);
+    this.floeIn = Math.max(0, this.floeIn - dtS * 3);
+    this.shake = Math.max(0, this.shake - dtS * 2.5);
 
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    c.fillStyle = LOOK.bg;
-    c.fillRect(0, 0, this.W, this.H);
-    c.setTransform(this.dpr * this.k, 0, 0, this.dpr * this.k, this.dpr * this.k * this.ox, this.dpr * this.k * this.oy);
-    this.dots(r.fieldW, r.fieldH);
+    const grd = c.createLinearGradient(0, 0, 0, this.H);
+    grd.addColorStop(0, LOOK.sky); grd.addColorStop(0.16, '#8FD4FA'); grd.addColorStop(0.5, LOOK.sea); grd.addColorStop(1, LOOK.seaDeep);
+    c.fillStyle = grd; c.fillRect(0, 0, this.W, this.H);
+    const sh = this.shake * this.shake * 12;
+    c.setTransform(this.dpr * this.k, 0, 0, this.dpr * this.k, this.dpr * this.k * (this.ox + (Math.random() - 0.5) * sh), this.dpr * this.k * (this.oy + (Math.random() - 0.5) * sh));
 
-    this.belt(s);
-    this.picture(s);
-    this.beltShooters(s);
-    this.queue(s);
+    this.waves(s);
+    this.floe(s, dtS);
+    this.diving(dtS);
     this.effects(dtS);
-    if (this.flash > 0) {
-      c.fillStyle = `rgba(255,255,255,${this.flash * 0.6})`;
-      c.fillRect(-this.ox, -this.oy, this.W / this.k, this.H / this.k);
-    }
   }
 
-  private dots(w: number, h: number) {
+  private waves(s: GameState) {
     const c = this.ctx;
-    c.fillStyle = 'rgba(58,39,71,0.06)';
-    for (let y = 20; y < h; y += 44) for (let x = (y / 44) % 2 ? 42 : 20; x < w; x += 44) {
-      c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill();
-    }
-  }
-
-  private rr(x: number, y: number, w: number, h: number, rad: number) {
-    const c = this.ctx;
-    c.beginPath();
-    c.roundRect(x, y, w, h, rad);
-  }
-
-  private belt(s: GameState) {
-    const c = this.ctx, r = s.rules, N = r.gridN;
-    const x0 = r.gridX - r.cell, y0 = r.gridY - r.cell, size = (N + 2) * r.cell;
-    // rubber band
-    c.lineJoin = 'round';
-    c.strokeStyle = LOOK.ink; c.lineWidth = r.cell + 6;
-    this.rr(x0 + r.cell / 2, y0 + r.cell / 2, size - r.cell, size - r.cell, r.cell / 2); c.stroke();
-    c.strokeStyle = LOOK.belt; c.lineWidth = r.cell - 2;
-    this.rr(x0 + r.cell / 2, y0 + r.cell / 2, size - r.cell, size - r.cell, r.cell / 2); c.stroke();
-    // treads moving with the belt
-    c.strokeStyle = LOOK.tread; c.lineWidth = 4;
-    const step = r.sub, shift = (this.t * r.tickHz * r.beltSpeed) % step;
-    for (let p = shift; p < r.lap; p += step) {
-      const a = beltPoint(p, r), b = beltPoint(p + 0.01, r);
-      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len * 12, ny = dx / len * 12;
-      c.beginPath(); c.moveTo(a.x - nx, a.y - ny); c.lineTo(a.x + nx, a.y + ny); c.stroke();
-    }
-    // entrance arrow at the bottom-left corner
-    const [ex, ey] = ringCell(0, r);
-    const e = { x: r.gridX + (ex + 0.5) * r.cell, y: r.gridY + (ey + 0.5) * r.cell };
-    c.fillStyle = LOOK.primary;
-    c.beginPath(); c.moveTo(e.x - 10, e.y + 34); c.lineTo(e.x + 10, e.y + 34); c.lineTo(e.x, e.y + 22); c.fill();
-    // belt slots: filled dots = shooters on the belt
-    for (let i = 0; i < r.beltCap; i++) {
-      const x = r.gridX + r.cell * 0.5 + i * 22, y = y0 + size + 26;
-      c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2);
-      c.fillStyle = i < s.belt.length ? LOOK.primary : 'rgba(58,39,71,0.15)'; c.fill();
-    }
-  }
-
-  private picture(s: GameState) {
-    const c = this.ctx, r = s.rules, N = r.gridN;
-    const scale = 1 - this.picIn * 0.15;
-    const mid = { x: r.gridX + (N * r.cell) / 2, y: r.gridY + (N * r.cell) / 2 };
-    c.save();
-    c.translate(mid.x, mid.y); c.scale(scale, scale); c.translate(-mid.x, -mid.y);
-    c.globalAlpha = 1 - this.picIn * 0.8;
-    c.fillStyle = LOOK.panel; c.strokeStyle = LOOK.ink; c.lineWidth = 3;
-    this.rr(r.gridX - 4, r.gridY - 4, N * r.cell + 8, N * r.cell + 8, 10); c.fill(); c.stroke();
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const v = s.grid[y * N + x]!, g = this.ghost[y * N + x] ?? 0;
-      const px = r.gridX + x * r.cell, py = r.gridY + y * r.cell;
-      if (v) {
-        c.fillStyle = colorOf(v);
-        this.rr(px + 2, py + 2, r.cell - 4, r.cell - 4, 7); c.fill();
-        c.strokeStyle = LOOK.ink; c.lineWidth = 2; c.stroke();
-        c.fillStyle = 'rgba(255,255,255,0.35)';
-        this.rr(px + 6, py + 5, r.cell - 16, 6, 3); c.fill();
-      } else if (g) {
-        c.fillStyle = colorOf(g); c.globalAlpha = (1 - this.picIn * 0.8) * 0.13;
-        this.rr(px + 4, py + 4, r.cell - 8, r.cell - 8, 6); c.fill();
-        c.globalAlpha = 1 - this.picIn * 0.8;
+    c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 4; c.lineCap = 'round';
+    for (let row = 0; row < 14; row++) {
+      const y = 200 + row * 80, off = ((this.t * 30 + row * 57) % 160);
+      for (let x = -160 + off; x < s.rules.fieldW + 160; x += 160) {
+        c.beginPath(); c.arc(x, y, 22, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
       }
+    }
+  }
+
+  private floe(s: GameState, dtS: number) {
+    const c = this.ctx, g = geom(s.n);
+    const slide = this.floeIn * this.floeIn * 700;
+    c.save();
+    c.translate(slide, Math.sin(this.t * 1.6) * 3);
+    const pad = 18, w = s.n * g.cell;
+    // shadow in the water
+    c.fillStyle = 'rgba(18,50,79,0.25)';
+    c.beginPath(); c.roundRect(g.x0 - pad + 6, g.y0 - pad + 16, w + pad * 2, w + pad * 2, 34); c.fill();
+    // slab side, then top
+    c.fillStyle = LOOK.iceEdge; c.strokeStyle = LOOK.ink; c.lineWidth = 4;
+    c.beginPath(); c.roundRect(g.x0 - pad, g.y0 - pad + 10, w + pad * 2, w + pad * 2, 34); c.fill(); c.stroke();
+    c.fillStyle = LOOK.ice;
+    c.beginPath(); c.roundRect(g.x0 - pad, g.y0 - pad, w + pad * 2, w + pad * 2, 34); c.fill(); c.stroke();
+    // grid of faint cracks
+    c.strokeStyle = 'rgba(47,111,237,0.10)'; c.lineWidth = 2;
+    for (let i = 1; i < s.n; i++) {
+      c.beginPath(); c.moveTo(g.x0 + i * g.cell, g.y0 + 6); c.lineTo(g.x0 + i * g.cell, g.y0 + w - 6); c.stroke();
+      c.beginPath(); c.moveTo(g.x0 + 6, g.y0 + i * g.cell); c.lineTo(g.x0 + w - 6, g.y0 + i * g.cell); c.stroke();
+    }
+    // the hopping hint penguin before the first tap
+    if (s.taps === 0 && !s.ended) {
+      if (this.hint === null || !s.pieces.some(p => p.id === this.hint)) {
+        const free = s.pieces.filter(p => p.kind === 'penguin' && !blockedAt(s, p));
+        this.hint = free.length ? free[Math.floor(free.length / 2)]!.id : null;
+      }
+    } else this.hint = null;
+
+    const sorted = s.pieces.slice().sort((a, b) => a.y - b.y);
+    for (const p of sorted) {
+      let ox = 0, oy = 0;
+      const b = this.bonks.get(p.id);
+      if (b) {
+        b.t += dtS;
+        const T = 0.32, u = Math.min(1, b.t / T);
+        const reach = (b.dist + 0.25) * g.cell;
+        const d = u < 0.4 ? reach * (u / 0.4) : reach * (1 - (u - 0.4) / 0.6);
+        ox = DX[p.dir] * d; oy = DY[p.dir] * d;
+        if (u >= 1) this.bonks.delete(p.id);
+        if (b.t - dtS < T * 0.4 && b.t >= T * 0.4) {
+          const hx = g.x0 + (p.x + 0.5) * g.cell + ox + DX[p.dir] * g.cell * 0.4, hy = g.y0 + (p.y + 0.5) * g.cell + oy + DY[p.dir] * g.cell * 0.4;
+          for (let i = 0; i < 6; i++) this.drops.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 400, vy: (Math.random() - 0.5) * 400, life: 0.4, c: '#FFD23F', size: 7 });
+        }
+      }
+      if (p.id === this.hint) oy -= Math.abs(Math.sin(this.t * 7)) * g.cell * 0.18;
+      this.piece(p, g, ox, oy, p.id === this.hint, b ? 1 : 0);
     }
     c.restore();
-    c.fillStyle = LOOK.ink; c.font = `20px ${TITLE}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(PICTURES[s.picIndex]!.name.toUpperCase(), mid.x, r.gridY - r.cell - 30);
+    if (this.hint !== null) {
+      const p = s.pieces.find(q => q.id === this.hint);
+      if (p) this.hand(g.x0 + (p.x + 0.85) * g.cell, g.y0 + (p.y + 1.05) * g.cell + Math.sin(this.t * 7) * 6);
+    }
   }
 
-  private shooter(x: number, y: number, rad: number, color: number, ammo: number, glow = 0) {
+  /** Draws a penguin or a seal at its cells, offset by (ox, oy). */
+  private piece(p: Piece, g: { cell: number; x0: number; y0: number }, ox: number, oy: number, glow: boolean, hurt: number) {
+    const c = this.ctx, cell = g.cell;
+    const cells = cellsOf(p);
+    const hx = g.x0 + (p.x + 0.5) * cell + ox, hy = g.y0 + (p.y + 0.5) * cell + oy;
+    if (p.kind === 'seal') {
+      const [tx, ty] = cells[1]!;
+      const sx = g.x0 + (tx + 0.5) * cell + ox, sy = g.y0 + (ty + 0.5) * cell + oy;
+      const r = cell * 0.36;
+      c.fillStyle = 'rgba(18,50,79,0.18)';
+      c.beginPath(); c.ellipse((hx + sx) / 2, (hy + sy) / 2 + r * 0.5, Math.abs(hx - sx) / 2 + r, Math.abs(hy - sy) / 2 + r * 0.7, 0, 0, Math.PI * 2); c.fill();
+      c.lineCap = 'round'; c.strokeStyle = LOOK.ink; c.lineWidth = r * 2 + 6;
+      c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
+      c.strokeStyle = LOOK.seal; c.lineWidth = r * 2;
+      c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
+      // tail flippers
+      c.fillStyle = LOOK.ink;
+      c.beginPath(); c.arc(sx - DX[p.dir] * r * 0.9, sy - DY[p.dir] * r * 0.9, r * 0.35, 0, Math.PI * 2); c.fill();
+      this.face(hx, hy, r, p.dir, '#5E7487', hurt);
+      this.arrow((hx + sx) / 2, (hy + sy) / 2, p.dir, r * 0.75, glow);
+      return;
+    }
+    const r = cell * 0.36;
+    c.fillStyle = 'rgba(18,50,79,0.2)';
+    c.beginPath(); c.ellipse(hx, hy + r * 0.85, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); c.fill();
+    // feet
+    c.fillStyle = LOOK.primary;
+    c.beginPath(); c.ellipse(hx - r * 0.38, hy + r * 0.88, r * 0.28, r * 0.16, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(hx + r * 0.38, hy + r * 0.88, r * 0.28, r * 0.16, 0, 0, Math.PI * 2); c.fill();
+    // body and belly
+    c.fillStyle = LOOK.ink;
+    c.beginPath(); c.ellipse(hx, hy, r * 0.88, r, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#FFFFFF';
+    c.beginPath(); c.ellipse(hx, hy + r * 0.2, r * 0.6, r * 0.72, 0, 0, Math.PI * 2); c.fill();
+    this.face(hx, hy - r * 0.35, r * 0.7, p.dir, null, hurt);
+    this.arrow(hx, hy + r * 0.32, p.dir, r * 0.42, glow);
+  }
+
+  /** Eyes and beak looking towards dir. */
+  private face(x: number, y: number, r: number, dir: number, skin: string | null, hurt: number) {
     const c = this.ctx;
-    if (glow > 0) {
-      c.beginPath(); c.arc(x, y, rad + 10 + glow * 8, 0, Math.PI * 2);
-      c.fillStyle = `rgba(255,79,154,${0.25 * glow})`; c.fill();
+    const lx = DX[dir as 0] * r * 0.25, ly = DY[dir as 0] * r * 0.2;
+    if (skin) { c.fillStyle = skin; c.beginPath(); c.arc(x, y, r * 0.95, 0, Math.PI * 2); c.fill(); c.strokeStyle = LOOK.ink; c.lineWidth = 3; c.stroke(); }
+    for (const sx of [-1, 1]) {
+      c.fillStyle = '#FFFFFF';
+      c.beginPath(); c.arc(x + sx * r * 0.36 + lx * 0.5, y + ly * 0.5, r * 0.24, 0, Math.PI * 2); c.fill();
+      c.fillStyle = LOOK.ink;
+      if (hurt) { c.font = `${Math.round(r * 0.4)}px ${TITLE}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('x', x + sx * r * 0.36, y); }
+      else { c.beginPath(); c.arc(x + sx * r * 0.36 + lx, y + ly, r * 0.12, 0, Math.PI * 2); c.fill(); }
     }
-    c.beginPath(); c.arc(x, y + 4, rad, 0, Math.PI * 2); c.fillStyle = 'rgba(58,39,71,0.25)'; c.fill();
-    c.beginPath(); c.arc(x, y, rad, 0, Math.PI * 2);
-    c.fillStyle = colorOf(color); c.fill();
-    c.strokeStyle = LOOK.ink; c.lineWidth = 3; c.stroke();
-    c.beginPath(); c.arc(x - rad * 0.3, y - rad * 0.35, rad * 0.28, 0, Math.PI * 2);
-    c.fillStyle = 'rgba(255,255,255,0.45)'; c.fill();
-    c.font = `${Math.round(rad * 0.95)}px ${TITLE}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.lineWidth = 5; c.strokeStyle = LOOK.ink; c.strokeText(String(ammo), x, y + 2);
-    c.fillStyle = '#FFFFFF'; c.fillText(String(ammo), x, y + 2);
+    c.fillStyle = LOOK.primary;
+    c.beginPath();
+    const bx = x + lx * 1.4, by = y + r * 0.3 + ly * 1.2;
+    c.moveTo(bx - r * 0.2, by - r * 0.06); c.lineTo(bx + r * 0.2, by - r * 0.06); c.lineTo(bx + DX[dir as 0] * r * 0.25, by + r * 0.2 + DY[dir as 0] * r * 0.15);
+    c.closePath(); c.fill();
   }
 
-  private beltShooters(s: GameState) {
-    for (const b of s.belt) {
-      const p = beltPoint(b.pos, s.rules);
-      this.shooter(p.x, p.y, 18, b.color, b.ammo);
-    }
+  /** Direction chevron (the thing players read). */
+  private arrow(x: number, y: number, dir: number, size: number, glow: boolean) {
+    const c = this.ctx;
+    c.save(); c.translate(x, y); c.rotate((dir * Math.PI) / 2);
+    if (glow) { c.shadowColor = LOOK.primary; c.shadowBlur = 18; }
+    c.fillStyle = LOOK.primary; c.strokeStyle = LOOK.ink; c.lineWidth = 3; c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(0, -size); c.lineTo(size * 0.95, size * 0.2); c.lineTo(size * 0.35, size * 0.2); c.lineTo(size * 0.35, size * 0.85);
+    c.lineTo(-size * 0.35, size * 0.85); c.lineTo(-size * 0.35, size * 0.2); c.lineTo(-size * 0.95, size * 0.2); c.closePath();
+    c.fill(); c.shadowBlur = 0; c.stroke();
+    c.restore();
   }
 
-  private queue(s: GameState) {
-    const c = this.ctx, Q = QUEUE;
-    const full = s.belt.length >= s.rules.beltCap;
-    const firstTap = s.taps === 0 && !s.ended;
-    for (let col = 0; col < 3; col++) {
-      const list = s.cols[col] ?? [];
-      const shake = Math.sin(this.t * 60) * 8 * this.nope[col]!;
-      const cx = Q.cx[col]! + shake;
-      c.fillStyle = 'rgba(255,255,255,0.75)'; c.strokeStyle = LOOK.ink; c.lineWidth = 3;
-      this.rr(cx - Q.w / 2, Q.top, Q.w, Q.bottom - Q.top, 22); c.fill(); c.stroke();
-      if (!list.length) {
-        c.fillStyle = 'rgba(58,39,71,0.3)'; c.font = `18px ${TITLE}`; c.textAlign = 'center';
-        c.fillText('EMPTY', cx, Q.frontY);
-        continue;
+  private diving(dtS: number) {
+    for (const d of this.dives) {
+      d.t += dtS;
+      const g = geom(d.n);
+      const u = Math.min(1, d.t / d.dur);
+      const toEdge = d.p.dir === 0 ? d.p.y + 1 : d.p.dir === 1 ? d.n - d.p.x : d.p.dir === 2 ? d.n - d.p.y : d.p.x + 1;
+      const dist = (toEdge + 0.6) * g.cell * u * u;
+      const ox = DX[d.p.dir] * dist, oy = DY[d.p.dir] * dist;
+      if (u < 1) this.piece(d.p, g, ox, oy, false, 0);
+      else if (!d.splashed) {
+        d.splashed = true;
+        this.splash(g.x0 + (d.p.x + 0.5) * g.cell + ox, g.y0 + (d.p.y + 0.5) * g.cell + oy);
       }
-      c.globalAlpha = full ? 0.55 : 1;
-      for (let i = Math.min(3, list.length - 1); i >= 1; i--) {
-        this.shooter(cx, Q.frontY + Q.gap * i + 20, 30, list[i]!.color, list[i]!.ammo);
-      }
-      const pulse = firstTap ? 0.5 + 0.5 * Math.sin(this.t * 7) : 0;
-      const pop = this.pop[col]!;
-      this.shooter(cx, Q.frontY - pop * 10, 46 * (1 + pulse * 0.12), list[0]!.color, list[0]!.ammo, pulse);
-      if (list.length > 4) {
-        c.fillStyle = LOOK.ink; c.font = `18px ${TITLE}`; c.textAlign = 'center';
-        c.fillText(`+${list.length - 4}`, cx, Q.bottom - 22);
-      }
-      c.globalAlpha = 1;
     }
-    if (firstTap) this.hand(Q.cx[1]! + 34, Q.frontY + 40 + Math.sin(this.t * 7) * 8);
+    this.dives = this.dives.filter(d => !d.splashed);
   }
 
   private hand(x: number, y: number) {
     const c = this.ctx;
     c.save(); c.translate(x, y); c.rotate(-0.4);
     c.fillStyle = '#FFFFFF'; c.strokeStyle = LOOK.ink; c.lineWidth = 3;
-    this.rr(-9, -34, 18, 40, 9); c.fill(); c.stroke();
-    this.rr(-16, 0, 32, 34, 12); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(-9, -34, 18, 40, 9); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(-16, 0, 32, 34, 12); c.fill(); c.stroke();
     c.restore();
   }
 
   private effects(dtS: number) {
     const c = this.ctx;
-    for (const b of this.beams) {
-      b.life -= dtS;
-      c.globalAlpha = Math.max(0, b.life / 0.16);
-      c.strokeStyle = b.c; c.lineWidth = 8; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(b.x1, b.y1); c.lineTo(b.x2, b.y2); c.stroke();
-      c.strokeStyle = '#FFFFFF'; c.lineWidth = 3; c.stroke();
+    for (const r of this.rings) {
+      r.t += dtS;
+      c.globalAlpha = Math.max(0, 1 - r.t / 0.6);
+      c.strokeStyle = '#FFFFFF'; c.lineWidth = 5;
+      c.beginPath(); c.ellipse(r.x, r.y, 20 + r.t * 120, 8 + r.t * 40, 0, 0, Math.PI * 2); c.stroke();
     }
-    this.beams = this.beams.filter(b => b.life > 0);
-    for (const p of this.sparks) {
-      p.life -= dtS; p.x += p.vx * dtS; p.y += p.vy * dtS; p.vy += 900 * dtS;
-      c.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
-      c.fillStyle = p.c; c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    this.rings = this.rings.filter(r => r.t < 0.6);
+    for (const p of this.drops) {
+      p.life -= dtS; p.x += p.vx * dtS; p.y += p.vy * dtS; p.vy += 1200 * dtS;
+      c.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
+      c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2); c.fill();
     }
-    this.sparks = this.sparks.filter(p => p.life > 0);
+    this.drops = this.drops.filter(p => p.life > 0);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const f of this.floaters) {
-      f.life -= dtS; f.y -= 40 * dtS;
+      f.life -= dtS; f.y -= 50 * dtS;
       c.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
       c.font = `${f.size}px ${TITLE}`;
-      c.lineWidth = 8; c.strokeStyle = '#FFFFFF'; c.strokeText(f.txt, f.x, f.y);
+      c.lineWidth = 9; c.strokeStyle = LOOK.ink; c.strokeText(f.txt, f.x, f.y);
       c.fillStyle = f.c; c.fillText(f.txt, f.x, f.y);
     }
     this.floaters = this.floaters.filter(f => f.life > 0);

@@ -18,13 +18,16 @@ Branch: `feat/floe-rush` (new local repo `floe-rush`, no remote). Delivery: `ask
 | ID | Specs | Route | Status | Evidence |
 |---|---|---|---|---|
 | T1 | S7 | inline | done | 149d6b5 template copy |
-| T2 | S1-S4, S8, S9 | inline | pending | |
-| T3 | S5, S9 | inline | pending | |
-| T4 | S1, S5, S6 | inline | pending | |
-| T5 | S5, S6 | inline | pending | |
+| T2 | S1-S4, S8, S9 | inline | done | rules commit; 12 tests incl. 200-seed solvable + skill gap |
+| T3 | S5, S9 | inline | done | ad88d41; 46 server tests |
+| T4 | S1, S5, S6 | inline | done | client commit; sound + tutorial tests |
+| T5 | S5, S6 | inline | done | 72/72; browser play, crash -3 s, result, ?selftest PASS; docs/art/2026-12-17-first-build.jpg |
 
 ## Log
 
 - L1 (2026-12-17, Ignacio): "dale perfecto, hagamos el jam pero retematizalo con algo diferente... NOo voy a hacer repo del  Loopix por ahora, porque no creo que lo vaya a usar"
 - L2: theme "Pingüinos en hielo (Recommended)"; round "60 s, choque = -3 s (Recommended)"; brief: "Approved, go ahead".
 - L3: inline routes (one game, no parallel units).
+- L4: generator fills every floe; ~45% of pieces free at start. Bots (delay 30): careful vs random tapper > 3x score; a random tapper in the browser crashed 18 times and ended at 8 s with 160 points.
+- L5: phone playtest pending; tuning levers: crash seconds, floe table (size/pieces/seals), points.
+- L6: Ignacio-only before publishing: GitHub repo Ronda-32-Games/floe-rush, BOT_TOKEN + STATS_TOKEN secrets, BotFather short name `floerush`.

@@ -1,63 +1,50 @@
 /**
  * Ghost tutorial before the first game (same idea as Sum 32, TASK-067 / DEC-058).
  * A ghost plays alone with the real engine:
- *   1. taps a column whose colour can hit: the shooter clears outer cells of its colour;
- *   2. taps a wrong colour: after a full lap without a hit it goes back to its column;
- *   3. taps a good one again.
+ *   1. taps a penguin with a clear path: it dives;
+ *   2. taps a blocked one: bonk, -3 s;
+ *   3. taps another free one.
  * Any tap skips it and starts the game. It does not come back (kept on the phone and the
  * server), except with ?tutorial or startapp=tutorial.
  *
- * The taps are not written by hand: they are found by simulating, so the tutorial keeps
- * working when the rules change.
+ * The taps are found by simulating, so the tutorial keeps working when the rules change.
  */
-import { launchBlock, newGame, RULES, step, tap, type GameState, type Rules } from '../rules/index.ts';
-import { exposedColors } from './exposed.ts';
+import { blockedAt, freePieces, newGame, RULES, step, tap, type GameState, type Rules } from '../rules/index.ts';
 
 export const TUTORIAL_SEED = 3;
 export const tutorialRules = (): Rules => RULES;
 
-export interface TutorialStep { tick: number; col: number; caption: string; after: string }
+export interface TutorialStep { tick: number; x: number; y: number; caption: string; after: string }
 export interface TutorialPlan { seed: number; rules: Rules; steps: TutorialStep[]; endTick: number }
 
-/** Plays the given steps and returns the state right before tick `upTo` (no tap at upTo). */
+/** Plays the steps and returns the state right before tick `upTo` (no tap at upTo). */
 function playTo(seed: number, rules: Rules, steps: TutorialStep[], upTo: number): GameState {
   const s = newGame(seed, rules, true);
   let i = 0;
   while (s.tick < upTo && !s.ended) {
-    if (i < steps.length && steps[i]!.tick === s.tick) { tap(s, steps[i]!.col); i++; }
+    if (i < steps.length && steps[i]!.tick === s.tick) { tap(s, steps[i]!.x, steps[i]!.y); i++; }
     step(s);
   }
   return s;
 }
 
-function pick(s: GameState, wantGood: boolean): number {
-  const ex = exposedColors(s);
-  for (let c = 0; c < s.rules.columns; c++) {
-    if (launchBlock(s, c)) continue;
-    if (ex.has(s.cols[c]![0]!.color) === wantGood) return c;
-  }
-  return -1;
-}
-
 function planFor(seed: number): TutorialPlan | null {
   const rules = tutorialRules();
   const steps: TutorialStep[] = [];
-  const a = 40;
-  const ca = pick(playTo(seed, rules, steps, a), true);
-  if (ca < 0) return null;
-  steps.push({ tick: a, col: ca, caption: 'Tap a column to send its shooter onto the belt…', after: 'It hits the outer cells of its own colour.' });
-  const b = a + 170;
-  const cb = pick(playTo(seed, rules, steps, b), false);
-  if (cb < 0) return null;
-  steps.push({ tick: b, col: cb, caption: 'Now a colour that can’t reach anything…', after: 'A full lap with no hit: it goes back to its column.' });
-  const c = b + 170;
-  const cc = pick(playTo(seed, rules, steps, c), true);
-  if (cc < 0) return null;
-  steps.push({ tick: c, col: cc, caption: 'Pick colours that can hit…', after: 'Clear as many pictures as you can in 60 seconds!' });
-  // the wrong shooter must really come back
-  const s = playTo(seed, rules, steps, b + rules.lap + 30);
-  if (!s.events!.some(e => e.type === 'back')) return null;
-  return { seed, rules, steps, endTick: b + rules.lap + 90 };
+  const a = 60;
+  const fa = freePieces(playTo(seed, rules, steps, a)).find(p => p.kind === 'penguin');
+  if (!fa) return null;
+  steps.push({ tick: a, x: fa.x, y: fa.y, caption: 'Tap a penguin with a clear way out…', after: 'Splash! It slides into the sea.' });
+  const b = a + 150;
+  const sb = playTo(seed, rules, steps, b);
+  const blocked = sb.pieces.find(p => p.kind === 'penguin' && blockedAt(sb, p));
+  if (!blocked) return null;
+  steps.push({ tick: b, x: blocked.x, y: blocked.y, caption: 'This one has someone in the way…', after: 'Bonk! A crash costs 3 seconds.' });
+  const c = b + 150;
+  const fc = freePieces(playTo(seed, rules, steps, c))[0];
+  if (!fc) return null;
+  steps.push({ tick: c, x: fc.x, y: fc.y, caption: 'Read the floe, then tap…', after: 'Empty floes in 60 seconds. No crashes!' });
+  return { seed, rules, steps, endTick: c + 120 };
 }
 
 /** What the game needs to run it frame by frame. */
@@ -67,15 +54,15 @@ export class TutorialRun {
   caption = '';
   /** ms to the ghost's next tap (to animate the finger); null if none left */
   nextTapIn: number | null = null;
-  /** column of the next tap (to place the finger) */
-  nextCol = 0;
+  /** cell of the next tap (to place the finger) */
+  next: { x: number; y: number };
   tapFlash = 0;
   done = false;
 
   constructor(readonly plan: TutorialPlan) {
     this.s = newGame(plan.seed, plan.rules, true);
     this.caption = plan.steps[0]!.caption;
-    this.nextCol = plan.steps[0]!.col;
+    this.next = { x: plan.steps[0]!.x, y: plan.steps[0]!.y };
   }
 
   /** One tick: taps when due, advances and updates the caption. */
@@ -83,7 +70,7 @@ export class TutorialRun {
     const s = this.s, st = this.plan.steps[this.i];
     if (this.done) return;
     if (st && s.tick === st.tick) {
-      tap(s, st.col);
+      tap(s, st.x, st.y);
       this.tapFlash = 18;
       this.caption = st.after;
       this.i++;
@@ -91,8 +78,7 @@ export class TutorialRun {
     step(s);
     if (this.tapFlash > 0) this.tapFlash--;
     const nx = this.plan.steps[this.i];
-    if (nx) this.nextCol = nx.col;
-    // the next caption shows 1 s before its tap, after letting the previous one be read
+    if (nx) this.next = { x: nx.x, y: nx.y };
     const prev = this.plan.steps[this.i - 1];
     if (nx && prev && nx.tick - s.tick === 60 && nx.tick - prev.tick > 90) this.caption = nx.caption;
     this.nextTapIn = nx ? ((nx.tick - s.tick) * 1000) / s.rules.tickHz : null;

@@ -1,66 +1,58 @@
-"""Draws the Loopix share card (640x360) and story (1080x1920) with Pillow, no assets.
+"""Draws the Floe Rush share card (640x360) and story (1080x1920) with Pillow, no assets.
 Run: python tools/share-images.py"""
-from PIL import Image, ImageDraw
-import re, pathlib
+from PIL import Image, ImageDraw, ImageFont
+import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-src = (ROOT / 'src/rules/pictures.ts').read_text(encoding='utf-8')
-PAL = dict(re.findall(r"(\w): '(#[0-9A-Fa-f]{6})'", src.split('export const COLOR_KEYS')[0]))
-def pic(name):
-    block = src.split(f"name: '{name}'")[1].split('] }')[0]
-    return re.findall(r"'([a-z.]{12})'", block)
+SKY, INK, ORANGE, SEA, DEEP, ICE, EDGE = '#CFEFFF', '#12324F', '#FF7A2F', '#2F6FED', '#1D4FB8', '#F4FCFF', '#9FDDF5'
+FONT = 'C:/Windows/Fonts/ariblk.ttf'
 
-BG, INK, PINK, TEAL, BELT = '#FFF1CF', '#3A2747', '#FF4F9A', '#19B8A8', '#5B4A66'
-FONT = {  # 5x7 pixel letters
- 'L': ['1....','1....','1....','1....','1....','1....','11111'],
- 'O': ['.111.','1...1','1...1','1...1','1...1','1...1','.111.'],
- 'P': ['1111.','1...1','1...1','1111.','1....','1....','1....'],
- 'I': ['11111','..1..','..1..','..1..','..1..','..1..','11111'],
- 'X': ['1...1','1...1','.1.1.','..1..','.1.1.','1...1','1...1'],
-}
+def bg(w, h):
+    im = Image.new('RGB', (w, h), SEA)
+    d = ImageDraw.Draw(im, 'RGBA')
+    for y in range(h):
+        t = y / h
+        a = (207, 239, 255) if t < 0.15 else (47, 111, 237) if t < 0.6 else (29, 79, 184)
+        d.line([(0, y), (w, y)], fill=a)
+    for row in range(0, h, h // 12):
+        for x in range((row * 7) % 120 - 60, w, 120):
+            d.arc([x, row + 40, x + 44, row + 70], 200, 340, fill=(255, 255, 255, 60), width=3)
+    return im, d
 
-def word(d, text, x, y, px, fill, shadow):
-    for dx, dy, col in ((px // 2, px // 2, shadow), (0, 0, fill)):
-        cx = x
-        for ch in text:
-            for r, row in enumerate(FONT[ch]):
-                for c, v in enumerate(row):
-                    if v == '1':
-                        d.rectangle([cx + c * px + dx, y + r * px + dy, cx + (c + 1) * px - 1 + dx, y + (r + 1) * px - 1 + dy], fill=col)
-            cx += 6 * px
+def penguin(d, x, y, r, dir):
+    d.ellipse([x - r * .9, y + r * .7, x + r * .9, y + r * 1.05], fill=(18, 50, 79, 50))
+    d.ellipse([x - r * .88, y - r, x + r * .88, y + r], fill=INK)
+    d.ellipse([x - r * .6, y - r * .52, x + r * .6, y + r * .92], fill='#FFFFFF')
+    for sx in (-1, 1):
+        d.ellipse([x + sx * r * .36 - r * .17, y - r * .55 - r * .17, x + sx * r * .36 + r * .17, y - r * .55 + r * .17], fill='#FFFFFF')
+        d.ellipse([x + sx * r * .36 - r * .08, y - r * .55 - r * .08, x + sx * r * .36 + r * .08, y - r * .55 + r * .08], fill=INK)
+    d.polygon([(x - r * .15, y - r * .2), (x + r * .15, y - r * .2), (x, y + r * .02)], fill=ORANGE)
+    s = r * .42; cx, cy = x, y + r * .35
+    pts = [(0, -s), (s * .95, s * .2), (s * .35, s * .2), (s * .35, s * .85), (-s * .35, s * .85), (-s * .35, s * .2), (-s * .95, s * .2)]
+    rot = {0: lambda a, b: (a, b), 1: lambda a, b: (-b, a), 2: lambda a, b: (-a, -b), 3: lambda a, b: (b, -a)}[dir]
+    d.polygon([(cx + rot(a, b)[0], cy + rot(a, b)[1]) for a, b in pts], fill=ORANGE, outline=INK)
 
-def picture(d, rows, x, y, cell, ring=True):
-    n = 12
-    if ring:
-        d.rounded_rectangle([x - cell * 1.1, y - cell * 1.1, x + (n + 1.1) * cell, y + (n + 1.1) * cell], radius=cell * 0.6, fill=INK)
-        d.rounded_rectangle([x - cell * 0.95, y - cell * 0.95, x + (n + 0.95) * cell, y + (n + 0.95) * cell], radius=cell * 0.5, fill=BELT)
-    d.rounded_rectangle([x - 4, y - 4, x + n * cell + 4, y + n * cell + 4], radius=8, fill='#FFFFFF', outline=INK, width=3)
-    for ry, row in enumerate(rows):
-        for rx, ch in enumerate(row):
-            if ch != '.':
-                d.rounded_rectangle([x + rx * cell + 2, y + ry * cell + 2, x + (rx + 1) * cell - 2, y + (ry + 1) * cell - 2], radius=cell // 5, fill=PAL[ch], outline=INK, width=2)
+def floe(d, x, y, size, n, layout):
+    cell = size / n
+    d.rounded_rectangle([x - 12, y - 4, x + size + 12, y + size + 20], radius=26, fill=EDGE, outline=INK, width=4)
+    d.rounded_rectangle([x - 12, y - 12, x + size + 12, y + size + 12], radius=26, fill=ICE, outline=INK, width=4)
+    for (cx, cy, dr) in layout:
+        penguin(d, x + (cx + .5) * cell, y + (cy + .5) * cell, cell * .36, dr)
 
-def shooter(d, x, y, r, col):
-    d.ellipse([x - r, y - r + 4, x + r, y + r + 4], fill='#00000030')
-    d.ellipse([x - r, y - r, x + r, y + r], fill=col, outline=INK, width=3)
-    d.ellipse([x - r * 0.55, y - r * 0.6, x - r * 0.05, y - r * 0.1], fill='#FFFFFF90')
+def title(d, text, x, y, size, anchor='la'):
+    f = ImageFont.truetype(FONT, size)
+    d.text((x, y + size * .08), text, font=f, fill=INK, stroke_width=size // 10, stroke_fill=INK, anchor=anchor)
+    d.text((x, y), text, font=f, fill='#FFFFFF', stroke_width=size // 10, stroke_fill=INK, anchor=anchor)
 
-def dots(d, w, h, step):
-    for y in range(step // 2, h, step):
-        for x in range((step // 2) if (y // step) % 2 else step, w, step):
-            d.ellipse([x - 3, y - 3, x + 3, y + 3], fill='#EADBB8')
-
-# card 640x360
-im = Image.new('RGB', (640, 360), BG); d = ImageDraw.Draw(im, 'RGBA'); dots(d, 640, 360, 32)
-picture(d, pic('Strawberry'), 400, 70, 17)
-word(d, 'LOOPIX', 40, 120, 9, PINK, INK)
-for i, c in enumerate(['#F0435A', '#4CC35A', '#FFD23F']): shooter(d, 80 + i * 70, 250, 24, c)
+L = [(0, 0, 0), (2, 0, 3), (3, 1, 1), (1, 2, 2), (3, 3, 0), (0, 3, 1), (2, 2, 1)]
+im, d = bg(640, 360)
+floe(d, 370, 60, 240, 4, L)
+title(d, 'FLOE', 40, 90, 74)
+title(d, 'RUSH', 40, 180, 74)
 im.save(ROOT / 'src/client/pages/share-card.jpg', quality=90)
 
-# story 1080x1920
-im = Image.new('RGB', (1080, 1920), BG); d = ImageDraw.Draw(im, 'RGBA'); dots(d, 1080, 1920, 60)
-word(d, 'LOOPIX', 160, 260, 22, PINK, INK)
-picture(d, pic('Cat'), 240, 640, 50)
-for i, c in enumerate(['#FF9A2E', '#FFFFFF', '#FF4F9A']): shooter(d, 300 + i * 240, 1560, 70, c)
+im, d = bg(1080, 1920)
+title(d, 'FLOE RUSH', 540, 260, 150, 'ma')
+floe(d, 190, 640, 700, 5, [(0, 0, 0), (2, 0, 3), (4, 1, 1), (1, 2, 2), (3, 3, 0), (0, 4, 1), (2, 3, 1), (4, 4, 2), (1, 1, 1)])
 im.save(ROOT / 'src/client/pages/share-story.jpg', quality=90)
 print('ok')

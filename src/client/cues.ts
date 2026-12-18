@@ -4,27 +4,25 @@
  */
 import type { SimEvent } from '../rules/index.ts';
 
-/** C major pentatonic, two octaves (Hz). Each shot climbs one step; it wraps at the top. */
+/** C major pentatonic, two octaves (Hz). Each dive in a row without a crash climbs one step. */
 export const SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99, 880] as const;
 
-export type CueName = 'launch' | 'plip' | 'thunk' | 'back' | 'pop' | 'clear' | 'end';
+export type CueName = 'dive' | 'bonk' | 'clear' | 'end';
 export interface Cue { cue: CueName; note?: number }
 
-/** Note of the n-th shot in a row (counted by the caller). */
-export function shotNote(n: number): number {
-  return SCALE[((Math.floor(n) % SCALE.length) + SCALE.length) % SCALE.length]!;
+/** Note of a dive after `streak` clean dives in a row (stays at the top). */
+export function diveNote(streak: number): number {
+  return SCALE[Math.max(0, Math.min(SCALE.length - 1, Math.floor(streak)))]!;
 }
 
-/** Sound cues for the events of one tick. `shots` counts shots so far, for the rising pitch. */
-export function cuesFor(evs: readonly SimEvent[], shots = { n: 0 }): Cue[] {
+/** Sound cues for the events of one tick. `combo` counts clean dives in a row. */
+export function cuesFor(evs: readonly SimEvent[], combo = { n: 0 }): Cue[] {
   const out: Cue[] = [];
   for (const e of evs) {
     switch (e.type) {
-      case 'launch': out.push({ cue: 'launch', note: 330 }); break;
-      case 'shot': out.push({ cue: 'plip', note: shotNote(shots.n++) }); break;
-      case 'spent': out.push({ cue: 'pop' }); break;
-      case 'back': out.push({ cue: 'back' }); break;
-      case 'clear': out.push({ cue: 'clear' }); shots.n = 0; break;
+      case 'dive': out.push({ cue: 'dive', note: diveNote(combo.n++) }); break;
+      case 'bonk': out.push({ cue: 'bonk' }); combo.n = 0; break;
+      case 'clear': out.push({ cue: 'clear' }); break;
       case 'end': out.push({ cue: 'end' }); break;
     }
   }

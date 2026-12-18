@@ -1,30 +1,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTION_SECONDS, cuesFor, musicIntensity, riserBar, SCALE, sectionAt, shotNote } from '../src/client/cues.ts';
-import type { SimEvent } from '../src/rules/index.ts';
+import { ACTION_SECONDS, cuesFor, diveNote, musicIntensity, riserBar, SCALE, sectionAt } from '../src/client/cues.ts';
+import type { Piece, SimEvent } from '../src/rules/index.ts';
 
-test('S5: each game event maps to its sound cue (plip, pop, back, clear)', () => {
+const pg: Piece = { id: 1, kind: 'penguin', x: 0, y: 0, dir: 0, len: 1 };
+
+test('S6: each game event maps to its sound cue (swish+splash, bonk, marimba)', () => {
   const evs: SimEvent[] = [
-    { type: 'launch', col: 0, id: 1, color: 1 },
-    { type: 'shot', id: 1, color: 1, pos: 9, cx: 0, cy: 11, left: 2 },
-    { type: 'spent', id: 1, color: 1, pos: 9 },
-    { type: 'back', id: 2, col: 1, color: 2, pos: 312 },
-    { type: 'clear', pic: 3, bonus: 400 },
-    { type: 'picture', pic: 4 },
+    { type: 'dive', piece: pg, points: 10, n: 5 },
+    { type: 'bonk', piece: pg, dist: 1, blocker: 2 },
+    { type: 'clear', floe: 0, bonus: 50 },
+    { type: 'floe', floe: 1, n: 6 },
     { type: 'end', cause: 'time' },
   ];
-  assert.deepEqual(cuesFor(evs).map(c => c.cue), ['launch', 'plip', 'pop', 'back', 'clear', 'end']);
+  assert.deepEqual(cuesFor(evs).map(c => c.cue), ['dive', 'bonk', 'clear', 'end']);
 });
 
-test('S5: each shot climbs the scale, wraps at the top and restarts after a clear', () => {
-  const shots = { n: 0 };
-  const shot = (): SimEvent => ({ type: 'shot', id: 1, color: 1, pos: 9, cx: 0, cy: 0, left: 1 });
-  const a = cuesFor([shot()], shots)[0]!, b = cuesFor([shot()], shots)[0]!;
+test('S6: clean dives climb the scale and a bonk resets it', () => {
+  const combo = { n: 0 };
+  const dive = (): SimEvent => ({ type: 'dive', piece: pg, points: 10, n: 5 });
+  const a = cuesFor([dive()], combo)[0]!, b = cuesFor([dive()], combo)[0]!;
   assert.equal(a.note, SCALE[0]);
   assert.ok(b.note! > a.note!);
-  assert.equal(shotNote(SCALE.length), SCALE[0]);
-  cuesFor([{ type: 'clear', pic: 0, bonus: 200 }], shots);
-  assert.equal(cuesFor([shot()], shots)[0]!.note, SCALE[0]);
+  assert.equal(diveNote(99), SCALE[SCALE.length - 1]);
+  cuesFor([{ type: 'bonk', piece: pg, dist: 0, blocker: 2 }], combo);
+  assert.equal(cuesFor([dive()], combo)[0]!.note, SCALE[0]);
 });
 
 test('in a match the music goes chill, groove, action and back to chill', () => {

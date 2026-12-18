@@ -11,7 +11,7 @@ import { type Cue, riserBar, sectionAt } from './cues.ts';
 type Store = { get<T>(k: string): T | null; set(k: string, v: unknown): void };
 export type MusicMode = 'off' | 'menu' | 'play';
 
-const BPM = 124;
+const BPM = 116;
 const STEP = 60 / BPM / 4;   // one 16th note in seconds
 const LOOKAHEAD = 0.12;      // schedule this far ahead (s)
 // C major pop loop, one chord per bar: C, G, Am, F (Hz, low octave).
@@ -270,26 +270,18 @@ export class Sound {
     if (t === null) return;
     const out = this.sfx, n = c.note ?? 440;
     switch (c.cue) {
-      case 'launch':
-        this.tone('triangle', n, t, 0.12, 0.16, out, n * 1.6);
+      case 'dive':
+        this.noiseHit(t, 'bandpass', this.vary(1800), 0.12, 0.14, out, 4200);
+        this.tone('sine', n * 2, t, 0.12, 0.16, out);
+        this.noiseHit(t + 0.14, 'lowpass', 900, 0.28, 0.24, out, 300);
         break;
-      case 'plip':
-        this.tone('sine', n * 2, t, 0.09, 0.2, out);
-        this.tone('triangle', n * 4, t + 0.01, 0.06, 0.06, out);
-        break;
-      case 'thunk':
-        this.tone('sine', 140, t, 0.16, 0.3, out, 70);
-        this.noiseHit(t, 'lowpass', 700, 0.08, 0.18, out);
-        break;
-      case 'back':
-        this.tone('triangle', 392, t, 0.18, 0.1, out, 261.63);
-        break;
-      case 'pop':
-        this.noiseHit(t, 'bandpass', this.vary(3200), 0.06, 0.12, out);
+      case 'bonk':
+        this.tone('square', 220, t, 0.09, 0.14, out, 110);
+        this.tone('sine', 1400, t + 0.06, 0.08, 0.08, out, 1900);
         break;
       case 'clear':
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone('triangle', f, t + i * 0.07, 0.22, 0.14, out));
-        this.tone('sine', 2093, t + 0.3, 0.5, 0.06, out);
+        [523.25, 659.25, 783.99].forEach((f, i) => { this.tone('sine', f, t + i * 0.08, 0.22, 0.2, out); this.tone('sine', f * 4, t + i * 0.08, 0.05, 0.05, out); });
+        this.noiseHit(t + 0.26, 'lowpass', 1200, 0.5, 0.3, out, 250);
         this.dip(t, 0.8);
         break;
       case 'end':

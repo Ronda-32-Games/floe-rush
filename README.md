@@ -1,23 +1,22 @@
 # Floe Rush
 
-Cuarto juego de Ronda 32: un puzzle de cinta transportadora para una mano. TypeScript web, canvas, sin motor (DEC-059), con el molde de Orbit Hop y Slice Stack. Mini App de Telegram que sale de @ronda32games_bot.
+Juego de Ronda 32: un puzzle de témpanos con pingüinos, para una mano. TypeScript web, canvas, sin motor (DEC-059), armado sobre el código de Loopix (que quedó sin publicar). Mini App de Telegram que sale de @ronda32games_bot.
 
 - Juego: `https://ronda-32-games.github.io/floe-rush/` (cuando se publique)
-- Brief aprobado: `docs/briefs/2026-12-17-floe-rush-new-game.md`. Tendencia de origen: los puzzles de cinta ("flow") de 2026; mecánica propia, dibujos y nombre originales.
-- Parámetros en `src/rules/config.json`; dibujos en `src/rules/pictures.ts`.
+- Brief aprobado: `docs/briefs/2026-12-17-floe-rush-new-game.md`. Tendencia de origen: los puzzles de "atasco" de 2026 (sacar piezas trabadas); tema, dibujos y niveles originales.
+- Parámetros en `src/rules/config.json`.
 
 ## Cómo se juega
 
-Un dibujo de 12x12 píxeles está rodeado por una cinta. Abajo hay 3 columnas de tiradores de colores, cada uno con su munición. Tocar una columna manda su primer tirador a la cinta.
+Un témpano cuadriculado lleno de pingüinos (1 casilla) y focas (2 casillas), cada uno mirando hacia un lado (la flecha naranja de la panza).
 
-- En la cinta, cada vez que pasa frente a una fila o columna mira hacia adentro: si la primera celda llena de esa línea es de su color, la borra y gasta una munición.
-- Sin munición, se va. Si da una vuelta entera sin pegarle a nada, vuelve al final de su columna (pierde tiempo, nada más).
-- En la cinta entran 4 tiradores a la vez y la entrada tiene que estar libre.
-- La munición de los tiradores de un dibujo suma exactamente sus celdas: todo dibujo se puede terminar.
-- Al terminar un dibujo entra el siguiente. La ronda dura 60 segundos.
-- Puntaje: 10 por celda, +200 por dibujo, +10 por cada segundo por debajo de 30 en ese dibujo.
-- La semilla elige el orden de los dibujos y cómo se reparten los tiradores: el Daily es igual para todos.
-- Ranking: puntaje; desempatan los dibujos completos; después, quién llegó primero.
+- Tocás uno: si no hay nadie entre él y el borde en esa dirección, se tira al mar (pingüino 10, foca 20).
+- Si hay alguien en el camino, choca, vuelve a su lugar y **la ronda termina 3 segundos antes**.
+- Témpano vacío: +50 y entra el siguiente, más grande (de 5x5 a 8x8, con focas desde el tercero).
+- La ronda dura 60 segundos menos los choques.
+- Los témpanos se arman en orden inverso de salida, así que siempre se pueden vaciar.
+- La semilla define todos los témpanos: el Daily es igual para todos.
+- Ranking: puntaje; desempatan los témpanos vaciados; después, quién llegó primero.
 
 Quedan afuera: monedas, revivir, anuncios, Stars (v1.1), mapa de niveles y potenciadores.
 
@@ -31,7 +30,7 @@ test/         pruebas (node:test)
 tools/        build, bot de pruebas y partidas de referencia
 ```
 
-**La regla de oro:** una partida es `(semilla, toques)`, y cada toque se guarda como `tick × 4 + columna`. El juego corre a pasos fijos de 1/60 s;  El servidor rehace la partida con el mismo `src/rules` y solo acepta el puntaje si da igual. `src/rules` solo usa sumas, restas, multiplicaciones y divisiones, que dan igual en Android, iPhone y el servidor; una prueba revisa que no use `Math.sin` y compañía.
+**La regla de oro:** una partida es `(semilla, toques)`, y cada toque se guarda como `tick × 64 + fila × 8 + columna`. El juego corre a pasos fijos de 1/60 s;  El servidor rehace la partida con el mismo `src/rules` y solo acepta el puntaje si da igual. `src/rules` solo usa sumas, restas, multiplicaciones y divisiones, que dan igual en Android, iPhone y el servidor; una prueba revisa que no use `Math.sin` y compañía.
 
 ## Comandos
 
@@ -71,7 +70,7 @@ Cloudflare Worker `floe-rush-api` + D1 `floerush` (`src/server`, `migrations/`).
 | `POST /api/me/delete` | borra todo lo de quien pide |
 | `GET /api/stats/<informe>.csv\|.json` | informes sin nombres, con `Authorization: Bearer STATS_TOKEN` |
 
-Informes: `overview`, `retention`, `funnel`, `scores` (partidas por tramo de 1000 puntos), `design` (puntaje, dibujos, celdas, tiradores que vuelven, duración), `sources`, `runs`, `players`. Tablero: `stats.html`. Privacidad: `privacy.html`.
+Informes: `overview`, `retention`, `funnel`, `scores` (partidas por tramo de 1000 puntos), `design` (puntaje, témpanos, animales, choques, duración), `sources`, `runs`, `players`. Tablero: `stats.html`. Privacidad: `privacy.html`.
 
 ## Desafío del Daily
 
@@ -85,4 +84,4 @@ Igual que Orbit Hop: **Challenge friends** manda una tarjeta con foto y ▶ Play
 
 ## Sonido
 
-Efectos y música sintetizados con Web Audio (`src/client/audio.ts`), sin archivos. Qué suena con cada evento está en `src/client/cues.ts`: salida a la cinta, "plip" por cada celda (la nota sube con cada disparo), "pop" al vaciarse, vuelta a la columna, "thunk" de goma si la cinta está llena, y arpegio al terminar un dibujo. La música (Do mayor, 124 BPM) queda en la parte intensa en los últimos 15 segundos. El botón "Sound" del menú la apaga.
+Efectos y música sintetizados con Web Audio (`src/client/audio.ts`), sin archivos. Qué suena con cada evento está en `src/client/cues.ts`: "swish" + chapuzón al tirarse (la nota sube con cada salto seguido sin chocar), "bonk" al chocar y marimba + chapuzón al vaciar un témpano. La música (Do mayor, 116 BPM) queda en la parte intensa en los últimos 15 segundos. El botón "Sound" del menú la apaga.
