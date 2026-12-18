@@ -48,6 +48,8 @@ const gpu = mode.test ? gpuName() : '';
 // ---- pantallas ----------------------------------------------------------
 function show(id: string | null) {
   for (const o of ['menu', 'pause', 'result', 'selftest']) $(o).hidden = o !== id;
+  // menus sit on a solid backdrop: the game HUD would only add noise behind them
+  $('hud').hidden = id !== null && id !== 'pause';
 }
 
 function newSeed(): number {
@@ -197,7 +199,15 @@ async function finish() {
   setTimeout(() => { again.disabled = menu.disabled = false; }, 800);
 
   $('r-score').textContent = `${r.score} points`;
-  $('r-line').textContent = `${r.floes} ${r.floes === 1 ? 'floe' : 'floes'} · ${r.animals} in the sea · ${r.crashes} ${r.crashes === 1 ? 'crash' : 'crashes'}`;
+  const stat = (n: number, one: string, many: string, bad = false) => {
+    const d = document.createElement('div');
+    if (bad && n > 0) d.className = 'bad';
+    const b = document.createElement('b'); b.textContent = `${n}`;
+    const t = document.createElement('span'); t.textContent = n === 1 ? one : many;
+    d.append(b, t);
+    return d;
+  };
+  $('r-line').replaceChildren(stat(r.floes, 'floe', 'floes'), stat(r.animals, 'in the sea', 'in the sea'), stat(r.crashes, 'crash', 'crashes', true));
   $('r-mode').textContent = daily ? `Daily ${daily.day}` : mode.noRecord ? 'Test run (no record)' : 'Practice';
   $('r-best').textContent = '';
   social.hideResult();
@@ -210,7 +220,7 @@ async function finish() {
       if (out.ok && out.daily) {
         const d = out.daily;
         const friends = social.onDailyResult(out);
-        $('r-best').textContent = `Score confirmed ✓${d.rank ? ` · #${d.rank} of ${d.players} today` : ''}${friends}${out.improved ? '' : d.best ? ` · best today ${d.best.score} pts` : ''}`;
+        $('r-best').textContent = `${d.rank ? `#${d.rank} of ${d.players} today` : 'Score confirmed ✓'}${friends}${out.improved ? '' : d.best ? `\nYour best today: ${d.best.score}` : ''}`;
         setDaily(d);
       } else {
         $('r-best').textContent = out.ok ? 'Score confirmed ✓' : `Score not accepted (${out.reason})`;

@@ -17,5 +17,13 @@
 
 - `art/2026-12-17-big-animals.jpg`: fifth floe (7x7) with bears, whales, walruses and seals.
 
+## Legibility pass (2026-12-18, Ignacio: "Más legible todo quiza", no extra assets)
+- Menus and result on a solid ice gradient; the game HUD is hidden behind them.
+- Ranking as real rows (rank, name, score in Lilita One; your row in orange) instead of monospace dotted text.
+- Result stats as three chips (floes, in the sea, crashes in red); rank line split from best score.
+- Body text 16-17 px bold; hint in sentence case with the crash rule in red; links 15 px.
+- Floe 10% bigger (660 field px); penguins 42% of a cell with a belly arrow 56% of their radius, outline scales with size; big-animal arrows 38% of a cell.
+- Captures: `art/2026-12-18-legibility-menu.jpg`, `-play.jpg`, `-result.jpg`.
+
 ## Share images
 - `src/client/pages/share-card.jpg` (640x360) and `share-story.jpg` (1080x1920), drawn by `tools/share-images.py`.

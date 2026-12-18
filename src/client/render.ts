@@ -10,7 +10,7 @@ export const LOOK = {
   sea: '#2F6FED', seaDeep: '#1D4FB8', ice: '#F4FCFF', iceEdge: '#9FDDF5', seal: '#8FA6B8',
 };
 const TITLE = '"Lilita One", "Nunito", system-ui, sans-serif';
-const FLOE = { top: 250, size: 600 };
+const FLOE = { top: 240, size: 660 };
 /** Colours of the big animals (round = corner radius in cells). */
 const BIG = {
   seal: { body: '#8FA6B8', belly: '#C9D6E0', dark: '#5E7487', nose: '#12324F', round: 0.4 },
@@ -26,7 +26,7 @@ interface Ring { x: number; y: number; t: number }
 interface Floater { x: number; y: number; txt: string; life: number; c: string; size: number }
 
 export function geom(n: number) {
-  const cell = Math.min(96, Math.floor(FLOE.size / n));
+  const cell = Math.min(104, Math.floor(FLOE.size / n));
   return { cell, x0: 360 - (n * cell) / 2, y0: FLOE.top + (FLOE.size - n * cell) / 2 };
 }
 
@@ -231,7 +231,7 @@ export class Renderer {
       // tail fluke of the whale / flippers of the seal, behind the body
       if (p.kind === 'whale' || p.kind === 'seal') {
         const [tx, ty] = cells[cells.length - 1]!;
-        const fx = g.x0 + (tx + 0.5) * cell + ox - DX[p.dir] * cell * 0.42, fy = g.y0 + (ty + 0.5) * cell + oy - DY[p.dir] * cell * 0.42;
+        const fx = g.x0 + (tx + 0.5) * cell + ox - DX[p.dir] * cell * 0.3, fy = g.y0 + (ty + 0.5) * cell + oy - DY[p.dir] * cell * 0.3;
         c.save(); c.translate(fx, fy); c.rotate((p.dir * Math.PI) / 2);
         c.fillStyle = style.dark; c.strokeStyle = LOOK.ink; c.lineWidth = 3;
         const w = cell * (p.kind === 'whale' ? 0.42 : 0.26);
@@ -274,10 +274,10 @@ export class Renderer {
       const ax = (Math.abs(DX[p.dir]) ? cx - DX[p.dir] * bw * 0.22 : cx), ay = (Math.abs(DY[p.dir]) ? cy - DY[p.dir] * bh * 0.22 : cy + cell * 0.2);
       // arrow on the second cell (whale middle, walrus other half), bear and seal on the body
       const mid = p.kind === 'whale' || p.kind === 'walrus';
-      this.arrow(mid ? g.x0 + (cells[1]![0] + 0.5) * cell + ox : ax, mid ? g.y0 + (cells[1]![1] + 0.5) * cell + oy : ay, p.dir, cell * 0.3, glow);
+      this.arrow(mid ? g.x0 + (cells[1]![0] + 0.5) * cell + ox : ax, mid ? g.y0 + (cells[1]![1] + 0.5) * cell + oy : ay, p.dir, cell * 0.38, glow);
       return;
     }
-    const r = cell * 0.36;
+    const r = cell * 0.42;
     c.fillStyle = 'rgba(18,50,79,0.2)';
     c.beginPath(); c.ellipse(hx, hy + r * 0.85, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); c.fill();
     // feet
@@ -289,8 +289,9 @@ export class Renderer {
     c.beginPath(); c.ellipse(hx, hy, r * 0.88, r, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#FFFFFF';
     c.beginPath(); c.ellipse(hx, hy + r * 0.2, r * 0.6, r * 0.72, 0, 0, Math.PI * 2); c.fill();
-    this.face(hx, hy - r * 0.35, r * 0.7, p.dir, null, hurt);
-    this.arrow(hx, hy + r * 0.32, p.dir, r * 0.42, glow);
+    this.face(hx, hy - r * 0.48, r * 0.6, p.dir, null, hurt);
+    // the arrow is what players read: as big as the belly allows
+    this.arrow(hx, hy + r * 0.36, p.dir, r * 0.56, glow);
   }
 
   /** Eyes and beak looking towards dir. */
@@ -318,7 +319,7 @@ export class Renderer {
     const c = this.ctx;
     c.save(); c.translate(x, y); c.rotate((dir * Math.PI) / 2);
     if (glow) { c.shadowColor = LOOK.primary; c.shadowBlur = 18; }
-    c.fillStyle = LOOK.primary; c.strokeStyle = LOOK.ink; c.lineWidth = 3; c.lineJoin = 'round';
+    c.fillStyle = LOOK.primary; c.strokeStyle = LOOK.ink; c.lineWidth = Math.max(3, size * 0.16); c.lineJoin = 'round';
     c.beginPath();
     c.moveTo(0, -size); c.lineTo(size * 0.95, size * 0.2); c.lineTo(size * 0.35, size * 0.2); c.lineTo(size * 0.35, size * 0.85);
     c.lineTo(-size * 0.35, size * 0.85); c.lineTo(-size * 0.35, size * 0.2); c.lineTo(-size * 0.95, size * 0.2); c.closePath();

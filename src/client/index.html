@@ -20,11 +20,12 @@ html,body{margin:0;height:100%;background:var(--fondo);color:var(--papel);font-f
 #h-st.hurry{color:var(--coral);animation:hurry .5s ease-in-out infinite alternate}
 @keyframes hurry{to{transform:scale(1.15)}}
 #ms{position:fixed;left:0;right:0;bottom:0;padding:6px 16px calc(env(safe-area-inset-bottom,0px) + 6px);font:10px var(--mono);opacity:.85;display:flex;flex-wrap:wrap;gap:4px 12px;pointer-events:none;color:#fff;background:rgba(18,50,79,.7)}
-.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px;text-align:center;background:rgba(207,239,255,.93)}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px;text-align:center;background:linear-gradient(180deg,#DDF4FF 0%,#B9E6FB 100%);overflow-y:auto}
 .ov h1{margin:0;font-family:var(--title);font-weight:400;font-size:68px;line-height:.95;letter-spacing:.01em;color:#fff;-webkit-text-stroke:4px var(--papel);paint-order:stroke fill;text-shadow:0 6px 0 var(--papel)}
-.ov p{margin:0;max-width:34ch;line-height:1.5;font-size:14px}
+.ov p{margin:0;max-width:34ch;line-height:1.45;font-size:16px;font-weight:700}
 .ov .big{font-family:var(--title);font-size:56px;color:var(--verde);-webkit-text-stroke:3px var(--papel);paint-order:stroke fill;text-shadow:0 5px 0 var(--papel)}
-.hint{font-size:13px;font-weight:700;letter-spacing:.08em;opacity:.75;text-transform:uppercase}
+.hint{font-size:17px;font-weight:800;line-height:1.4;max-width:26ch}
+.hint b{color:var(--coral)}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 button{font-family:var(--sans);font-size:17px;font-weight:900;letter-spacing:.04em;background:var(--verde);color:#fff;border:3px solid var(--papel);border-top:7px solid #fff;border-radius:18px;padding:11px 26px 13px;cursor:pointer;min-width:132px;box-shadow:0 5px 0 var(--papel)}
 button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--papel)}
@@ -33,18 +34,33 @@ button:disabled{opacity:.35}
 button:focus-visible{outline:2px solid var(--menta);outline-offset:3px}
 #selftest pre{text-align:left;font:11px/1.6 var(--mono);max-width:100%;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 [hidden]{display:none!important}
-.links{display:flex;gap:18px;justify-content:center;font-size:12px;opacity:.65;margin-top:8px}
+.links{display:flex;gap:20px;justify-content:center;font-size:15px;font-weight:800;opacity:.8;margin-top:6px}
 .links a{color:var(--papel)}
-#m-daily{color:var(--menta);font-weight:700}
+#m-daily{color:var(--menta);font-weight:900;font-size:17px}
 #m-banner{color:var(--oro);font-weight:800}
 #b-daily.hot{box-shadow:0 0 0 3px var(--oro)}
-.board{width:min(320px,100%)}
+.board{width:min(330px,100%)}
 .tabs{display:flex;gap:6px;justify-content:center}
-button.tab{min-width:0;padding:5px 14px;font-size:12px;background:var(--panel);color:var(--papel);box-shadow:0 3px 0 var(--papel);border-width:2px}
+button.tab{min-width:0;padding:6px 18px;font-size:15px;background:var(--panel);color:var(--papel);box-shadow:0 3px 0 var(--papel);border-width:2px}
 button.tab.on{background:var(--menta);color:#fff}
-.board pre{margin:8px 0 0;background:var(--panel);border:2px solid var(--papel);border-radius:14px;padding:8px 12px;font:12px/1.6 var(--mono);text-align:left;display:inline-block;white-space:pre;max-height:28vh;overflow-y:auto;touch-action:pan-y}
-#r-story{font-size:13px;color:var(--papel);opacity:.8}
-#r-channel{display:block;margin-top:14px;font-size:13px;color:var(--menta)}
+.board .lines{margin:10px 0 0;background:var(--panel);border:3px solid var(--papel);border-radius:16px;padding:4px 0;text-align:left;max-height:30vh;overflow-y:auto;touch-action:pan-y;box-shadow:0 4px 0 var(--papel)}
+.lines .empty{padding:10px 14px;font-size:15px;font-weight:800;text-align:center}
+.lines .r{display:flex;align-items:center;gap:10px;padding:7px 14px;font-size:16px;font-weight:800}
+.lines .r+.r{border-top:2px solid #E3F3FC}
+.lines .r i{font-style:normal;min-width:1.6em;color:var(--menta);font-weight:900}
+.lines .r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lines .r b{font-family:var(--title);font-weight:400;font-size:19px;font-variant-numeric:tabular-nums}
+.lines .r.me{background:#FFF1E6}
+.lines .r.me span,.lines .r.me i{color:var(--verde)}
+#r-story{font-size:16px;font-weight:800;color:var(--papel)}
+#r-channel{display:block;margin-top:4px;font-size:15px;font-weight:800;color:var(--menta)}
+#r-mode{font-size:15px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+#r-best{white-space:pre-line;font-size:17px;font-weight:900}
+.stats{display:flex;gap:8px;justify-content:center}
+.stats div{min-width:86px;padding:8px 10px 6px;background:var(--panel);border:3px solid var(--papel);border-radius:14px;box-shadow:0 3px 0 var(--papel)}
+.stats b{display:block;font-family:var(--title);font-weight:400;font-size:30px;line-height:1}
+.stats span{font-size:13px;font-weight:800}
+.stats .bad b{color:var(--coral)}
 #tut{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 4vh);text-align:center;pointer-events:none}
 #tut #tut-go{pointer-events:auto}
 #tut .tag{font-family:var(--title);font-size:30px;letter-spacing:.04em;color:#fff;-webkit-text-stroke:2px var(--papel);paint-order:stroke fill;text-shadow:0 3px 0 var(--papel);margin-bottom:6px}
@@ -65,12 +81,12 @@ button.tab.on{background:var(--menta);color:#fff}
 
 <div id="menu" class="ov">
   <h1>FLOE<br>RUSH</h1>
-  <p class="hint">Tap a penguin with a clear way out · crashes cost 3 s</p>
+  <p class="hint">Tap an animal with a clear way out.<br><b>Crashes cost 3 s.</b></p>
   <p id="m-banner" hidden></p>
   <div class="row"><button id="b-daily" type="button">Daily</button><button id="b-practice" type="button">Practice</button></div>
   <p id="m-daily"></p>
   <p id="m-note"></p>
-  <div id="m-board" class="board" hidden><div class="tabs"><button type="button" class="tab" data-t="group" hidden>Group</button><button type="button" class="tab" data-t="friends">Friends</button><button type="button" class="tab" data-t="world">World</button></div><pre class="lines"></pre></div>
+  <div id="m-board" class="board" hidden><div class="tabs"><button type="button" class="tab" data-t="group" hidden>Group</button><button type="button" class="tab" data-t="friends">Friends</button><button type="button" class="tab" data-t="world">World</button></div><div class="lines"></div></div>
   <p class="links"><a id="l-sound" href="#">Sound: on</a><a id="l-alerts" href="#" hidden>Alerts: on</a><a id="l-privacy" href="privacy.html">Privacy</a></p>
 </div>
 
@@ -86,12 +102,12 @@ button.tab.on{background:var(--menta);color:#fff}
 <div id="result" class="ov" hidden>
   <p id="r-mode"></p>
   <div class="big" id="r-score"></div>
-  <p id="r-line"></p>
+  <div id="r-line" class="stats"></div>
   <p id="r-best"></p>
   <div class="row"><button id="b-again" type="button">Play again</button><button id="b-challenge" type="button" hidden>Challenge friends</button><button id="b-menu" type="button" class="alt">Menu</button></div>
   <a id="r-story" href="#" hidden>Share to story</a>
   <a id="r-channel" href="https://t.me/ronda32g">Join our channel: daily challenge &amp; top scores</a>
-  <div id="r-board" class="board" hidden><div class="tabs"><button type="button" class="tab" data-t="group" hidden>Group</button><button type="button" class="tab" data-t="friends">Friends</button><button type="button" class="tab" data-t="world">World</button></div><pre class="lines"></pre></div>
+  <div id="r-board" class="board" hidden><div class="tabs"><button type="button" class="tab" data-t="group" hidden>Group</button><button type="button" class="tab" data-t="friends">Friends</button><button type="button" class="tab" data-t="world">World</button></div><div class="lines"></div></div>
 </div>
 
 <div id="selftest" class="ov" hidden><h1>Self-test</h1><pre id="st-out"></pre><button id="b-st-close" type="button">Close</button></div>
