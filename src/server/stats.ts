@@ -6,7 +6,7 @@
  *   retention  de los que entraron por primera vez el día X, cuántos volvieron el X+1 y el X+7
  *   funnel     por día: abrieron, primera partida, Practice, Daily empezado/terminado, sin intentos
  *   scores     score bands per mode (design, Tomi)
- *   design     promedios por día y modo: score, pictures, cells, shooters sent back, duration
+ *   design     promedios por día y modo: score, floes, animals, crashes, duration
  *   sources    de dónde entran (start_param del link)
  *   runs       cada partida, con el jugador en código
  *   players    un renglón por jugador
@@ -31,7 +31,7 @@ const pct = (x: number | null | undefined, n: number | null | undefined) => (x =
 const r1 = (x: unknown) => (x == null ? '' : Math.round(Number(x) * 10) / 10);
 
 export async function pseudonym(secret: string, uid: number): Promise<string> {
-  return toHex(await hmac(secret, `loopix:player:${uid}`)).slice(0, 12);
+  return toHex(await hmac(secret, `floe-rush:player:${uid}`)).slice(0, 12);
 }
 
 export function toCsv(rows: Row[]): string {
@@ -122,13 +122,13 @@ async function scores(env: Env, q: Query): Promise<Row[]> {
 async function design(env: Env, q: Query): Promise<Row[]> {
   const { from, to } = range(q);
   const rows = await all<Record<string, number | string>>(env,
-    `SELECT day, mode, COUNT(*) AS games, AVG(score) AS score, AVG(taps) AS taps, AVG(pics) AS pics,
-            AVG(cells) AS cells, AVG(backs) AS backs, AVG(duration_ms) AS duration_ms
+    `SELECT day, mode, COUNT(*) AS games, AVG(score) AS score, AVG(taps) AS taps, AVG(floes) AS floes,
+            AVG(animals) AS animals, AVG(crashes) AS crashes, AVG(duration_ms) AS duration_ms
      FROM runs WHERE status = 'done' AND clean = 1 AND day BETWEEN ?1 AND ?2 GROUP BY day, mode ORDER BY day, mode`, from, to);
   return rows.map(r => ({
     day: r.day!, mode: r.mode!, games: r.games!, avg_score: r1(r.score), avg_taps: r1(r.taps),
-    avg_pics: r1(r.pics), avg_cells: r1(r.cells), avg_backs: r1(r.backs),
-    back_pct: pct(Number(r.backs), Number(r.taps)), avg_run_s: r1(Number(r.duration_ms) / 1000),
+    avg_floes: r1(r.floes), avg_animals: r1(r.animals), avg_crashes: r1(r.crashes),
+    crash_pct: pct(Number(r.crashes), Number(r.taps)), avg_run_s: r1(Number(r.duration_ms) / 1000),
   }));
 }
 
@@ -140,7 +140,7 @@ async function sources(env: Env, q: Query): Promise<Row[]> {
 async function runs(env: Env, q: Query): Promise<Row[]> {
   const { from, to } = range(q);
   const rows = await all<Record<string, number | string | null>>(env,
-    `SELECT day, started_at, user_id, mode, status, reason, clean, score, pics, taps, cells, backs,
+    `SELECT day, started_at, user_id, mode, status, reason, clean, score, floes, taps, animals, crashes,
             cause, duration_ms, wall_ms, rules
      FROM runs WHERE day BETWEEN ?1 AND ?2 ORDER BY started_at LIMIT ?3`, from, to, MAX_ROWS);
   const out: Row[] = [];
@@ -159,7 +159,7 @@ async function players(env: Env, _q: Query): Promise<Row[]> {
             (SELECT COUNT(*) FROM runs r WHERE r.user_id = u.id AND r.mode = 'practice' AND r.status = 'done') AS practice_runs,
             (SELECT COUNT(*) FROM runs r WHERE r.user_id = u.id AND r.mode = 'daily') AS daily_runs,
             (SELECT MAX(score) FROM runs r WHERE r.user_id = u.id AND r.clean = 1) AS best_score,
-            (SELECT MAX(pics) FROM runs r WHERE r.user_id = u.id AND r.clean = 1) AS best_pics
+            (SELECT MAX(floes) FROM runs r WHERE r.user_id = u.id AND r.clean = 1) AS best_pics
      FROM users u ORDER BY u.created_at LIMIT ?1`, MAX_ROWS);
   const out: Row[] = [];
   for (const r of rows) {

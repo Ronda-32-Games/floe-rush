@@ -11,29 +11,29 @@ test('parseChallenge reconoce solo c_<10 caracteres>', () => {
 });
 
 test('link del juego con y sin código', () => {
-  assert.equal(gameLink(), 'https://t.me/ronda32games_bot/loopix');
-  assert.equal(gameLink('ab12cd34ef'), 'https://t.me/ronda32games_bot/loopix?startapp=c_ab12cd34ef');
+  assert.equal(gameLink(), 'https://t.me/ronda32games_bot/floerush');
+  assert.equal(gameLink('ab12cd34ef'), 'https://t.me/ronda32games_bot/floerush?startapp=c_ab12cd34ef');
 });
 
 test('textos exactos de la tarjeta, el cartel y la historia', () => {
-  assert.equal(cardText('Nacho R.', 21), "Nacho R. scored 21 points in today's Loopix. Can you beat it?");
+  assert.equal(cardText('Nacho R.', 21), "Nacho R. scored 21 points in today's Floe Rush. Can you beat it?");
   assert.equal(bannerText('Nacho R.', 21), 'Nacho R. challenged you: 21 scores');
   assert.equal(bannerText('Nacho R.', null), 'Nacho R. challenged you!');
-  assert.equal(storyText(21), 'I scored 21 points in today\'s Loopix. Can you beat it? t.me/ronda32games_bot/loopix');
+  assert.equal(storyText(21), 'I scored 21 points in today\'s Floe Rush. Can you beat it? t.me/ronda32games_bot/floerush');
 });
 
 test('link de respaldo t.me/share/url codificado', () => {
-  const u = new URL(fallbackShareUrl('https://t.me/ronda32games_bot/loopix?startapp=c_ab12cd34ef', "Nacho R. stacked 21 scores & more"));
+  const u = new URL(fallbackShareUrl('https://t.me/ronda32games_bot/floerush?startapp=c_ab12cd34ef', "Nacho R. stacked 21 scores & more"));
   assert.equal(u.origin + u.pathname, 'https://t.me/share/url');
-  assert.equal(u.searchParams.get('url'), 'https://t.me/ronda32games_bot/loopix?startapp=c_ab12cd34ef');
+  assert.equal(u.searchParams.get('url'), 'https://t.me/ronda32games_bot/floerush?startapp=c_ab12cd34ef');
   assert.equal(u.searchParams.get('text'), 'Nacho R. stacked 21 scores & more');
 });
 
 test('filas de la tabla con You y puntos de relleno', () => {
   assert.deepEqual(boardLines([
-    { name: 'Nacho R.', score: 21, pics: 12, me: true },
-    { name: 'Juan B.', score: 18, pics: 9, me: false },
-    { name: 'Bartholomew Z.', score: 12, pics: 1, me: false },
+    { name: 'Nacho R.', score: 21, floes: 12, me: true },
+    { name: 'Juan B.', score: 18, floes: 9, me: false },
+    { name: 'Bartholomew Z.', score: 12, floes: 1, me: false },
   ]), ['1. You ........ 21', '2. Juan B. .... 18', '3. Bartholom .. 12']);
 });
 

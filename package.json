@@ -1,8 +1,8 @@
 {
-  "name": "loopix",
+  "name": "floe-rush",
   "version": "0.1.0",
   "private": true,
-  "description": "Loopix — Ronda 32. Reglas compartidas teléfono/servidor, cliente canvas y validador.",
+  "description": "Floe Rush — Ronda 32. Reglas compartidas teléfono/servidor, cliente canvas y validador.",
   "type": "module",
   "scripts": {
     "dev": "node tools/build.mjs --serve",

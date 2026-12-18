@@ -20,8 +20,8 @@ concurrency:
 
 env:
   # Dirección del servidor. La variable API_URL del repo la reemplaza si hace falta.
-  API_URL: ${{ vars.API_URL || 'https://loopix-api.ronda32games.workers.dev' }}
-  D1_NAME: loopix
+  API_URL: ${{ vars.API_URL || 'https://floe-rush-api.ronda32games.workers.dev' }}
+  D1_NAME: floe-rush
 
 jobs:
   test-build:

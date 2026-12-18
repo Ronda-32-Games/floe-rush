@@ -1,4 +1,4 @@
--- Loopix: jugadores, partidas, actividad, eventos, amigos y grupos (mismo molde que Orbit Hop).
+-- Floe Rush: jugadores, partidas, actividad, eventos, amigos y grupos (mismo molde que Orbit Hop).
 -- Plazos (DEC-064): partidas 30 días; el resto 12 meses; todo se borra tras 12 meses sin entrar.
 -- Los borra el cron diario del Worker (purge en src/server/worker.ts).
 
@@ -36,10 +36,10 @@ CREATE TABLE IF NOT EXISTS runs (
   reason TEXT,                      -- por qué se rechazó
   clean INTEGER NOT NULL DEFAULT 0, -- 1: el servidor rehizo la partida y dio igual
   score INTEGER NOT NULL DEFAULT 0, -- points (the score)
-  pics INTEGER NOT NULL DEFAULT 0,  -- pictures completed (tie-break)
+  floes INTEGER NOT NULL DEFAULT 0,  -- floes emptied (tie-break)
   taps INTEGER NOT NULL DEFAULT 0,
-  cells INTEGER NOT NULL DEFAULT 0, -- cells cleared
-  backs INTEGER NOT NULL DEFAULT 0, -- shooters sent back after an empty lap
+  animals INTEGER NOT NULL DEFAULT 0, -- animals cleared
+  crashes INTEGER NOT NULL DEFAULT 0, -- taps on a blocked piece (-3 s each)
   cause TEXT,                       -- time (60 s round)
   duration_ms INTEGER NOT NULL DEFAULT 0, -- reloj del juego
   wall_ms INTEGER NOT NULL DEFAULT 0,     -- tiempo real de empezar a terminar
@@ -48,17 +48,17 @@ CREATE TABLE IF NOT EXISTS runs (
 CREATE INDEX IF NOT EXISTS runs_user_day ON runs (user_id, day, mode);
 CREATE INDEX IF NOT EXISTS runs_day ON runs (day);
 
--- Mejor resultado del Daily por jugador y día: score, then pictures completed, después el primero.
+-- Mejor resultado del Daily por jugador y día: score, then floes emptied, después el primero.
 CREATE TABLE IF NOT EXISTS daily_best (
   day TEXT NOT NULL,
   user_id INTEGER NOT NULL,
   score INTEGER NOT NULL,
-  pics INTEGER NOT NULL,
+  floes INTEGER NOT NULL,
   run_id TEXT NOT NULL,
   at INTEGER NOT NULL,
   PRIMARY KEY (day, user_id)
 );
-CREATE INDEX IF NOT EXISTS daily_best_rank ON daily_best (day, score DESC, pics DESC, at);
+CREATE INDEX IF NOT EXISTS daily_best_rank ON daily_best (day, score DESC, floes DESC, at);
 
 -- Una fila por jugador y día activo (retención).
 CREATE TABLE IF NOT EXISTS activity (

@@ -8,8 +8,8 @@ export type BotCall = (method: string, body: object) => Promise<BotReply>;
 import type { D1 } from './d1.ts';
 import { CIRCLE_SQL } from './boards.ts';
 
-/** short name del Mini App en BotFather: `loopix` (ver README) */
-export const GAME_LINK = 'https://t.me/ronda32games_bot/loopix';
+/** short name del Mini App en BotFather: `floerush` (ver README) */
+export const GAME_LINK = 'https://t.me/ronda32games_bot/floerush';
 export const MAX_ALERTS_PER_FINISH = 40;
 const PLAY_BUTTON = (url: string) => ({ inline_keyboard: [[{ text: '▶ Play', url }]] });
 
@@ -28,7 +28,7 @@ export function botCall(token: string): BotCall {
   };
 }
 
-type Score = { score: number; pics: number };
+type Score = { score: number; floes: number };
 export interface Recipient { id: number; score: number }
 
 /**
@@ -43,11 +43,11 @@ export async function alertRecipients(db: D1, uid: number, day: string, prev: Sc
      FROM daily_best b JOIN users u ON u.id = b.user_id
      WHERE b.day = ?2 AND b.user_id != ?1 AND u.alerts_on = 1 AND u.can_write = 1
        AND b.user_id IN (${CIRCLE_SQL})
-       AND (?3 > b.score OR (?3 = b.score AND ?4 > b.pics))
-       AND (?5 IS NULL OR NOT (?5 > b.score OR (?5 = b.score AND ?6 > b.pics)))
-     ORDER BY card DESC, b.score DESC, b.pics DESC, b.at
+       AND (?3 > b.score OR (?3 = b.score AND ?4 > b.floes))
+       AND (?5 IS NULL OR NOT (?5 > b.score OR (?5 = b.score AND ?6 > b.floes)))
+     ORDER BY card DESC, b.score DESC, b.floes DESC, b.at
      LIMIT ${MAX_ALERTS_PER_FINISH}`,
-  ).bind(uid, day, now.score, now.pics, prev?.score ?? null, prev?.pics ?? null).all<Recipient & { card: number }>())
+  ).bind(uid, day, now.score, now.floes, prev?.score ?? null, prev?.floes ?? null).all<Recipient & { card: number }>())
     .results.map(r => ({ id: r.id, score: r.score }));
 }
 
@@ -57,7 +57,7 @@ export function safeName(name: string): string {
 }
 
 export function alertText(name: string, theirScore: number, yourScore: number): string {
-  return `${name} just beat you in today's Loopix: ${theirScore} vs your ${yourScore} points. Take it back!`;
+  return `${name} just beat you in today's Floe Rush: ${theirScore} vs your ${yourScore} points. Take it back!`;
 }
 
 /** Manda los avisos de a uno. 403 = el jugador bloqueó al bot: se apaga su permiso. 429 = se corta, sin reintentar. */
@@ -72,11 +72,11 @@ export async function sendAlerts(db: D1, bot: BotCall, name: string, score: numb
   return sent;
 }
 
-export const PAGES = 'https://ronda-32-games.github.io/loopix/';
+export const PAGES = 'https://ronda-32-games.github.io/floe-rush/';
 export const CARD_IMAGE = `${PAGES}share-card.jpg`;
 
 export function cardCaption(name: string, score: number): string {
-  return `${name} scored ${score} points in today's Loopix. Can you beat it?`;
+  return `${name} scored ${score} points in today's Floe Rush. Can you beat it?`;
 }
 
 /** Mensaje de la tarjeta para savePreparedInlineMessage: foto, texto y ▶ Play con c_<código>. */

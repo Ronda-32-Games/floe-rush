@@ -12,13 +12,13 @@ export function runSelftest(): { pass: boolean; text: string } {
   const t0 = performance.now();
   for (const g of golden) {
     const r = replay({ seed: g.seed, taps: g.taps });
-    const ok = r.ok && r.result.score === g.expect.score && r.result.pics === g.expect.pics
+    const ok = r.ok && r.result.score === g.expect.score && r.result.floes === g.expect.floes
       && r.result.checksum === g.expect.checksum;
     pass &&= ok;
-    const got = r.ok ? `score ${r.result.score} ${r.result.pics}p ${r.result.checksum.toString(16)}` : r.reason;
-    lines.push(`${ok ? 'OK  ' : 'FAIL'} seed ${g.seed}: ${got}${ok ? '' : ` (expected score ${g.expect.score} ${g.expect.pics}p ${g.expect.checksum.toString(16)})`}`);
+    const got = r.ok ? `score ${r.result.score} ${r.result.floes}p ${r.result.checksum.toString(16)}` : r.reason;
+    lines.push(`${ok ? 'OK  ' : 'FAIL'} seed ${g.seed}: ${got}${ok ? '' : ` (expected score ${g.expect.score} ${g.expect.floes}p ${g.expect.checksum.toString(16)})`}`);
   }
   const ms = performance.now() - t0;
-  const head = `Loopix selftest ${pass ? 'PASS' : 'FAIL'} · ${RULES_VERSION} · ${golden.length} runs in ${ms.toFixed(0)} ms`;
+  const head = `Floe Rush selftest ${pass ? 'PASS' : 'FAIL'} · ${RULES_VERSION} · ${golden.length} runs in ${ms.toFixed(0)} ms`;
   return { pass, text: [head, ...lines, '', navigator.userAgent].join('\n') };
 }

@@ -1,5 +1,5 @@
 /**
- * Servidor de Loopix (Cloudflare Workers + D1, DEC-052). Mismo molde que Orbit Hop y Sum 32 (TASK-063).
+ * Servidor de Floe Rush (Cloudflare Workers + D1, DEC-052). Mismo molde que Orbit Hop y Sum 32 (TASK-063).
  *
  *   GET  /api/health
  *   POST /api/session   { initData }                      → jugador + estado del Daily; cuenta el día activo
@@ -139,32 +139,32 @@ async function bump(env: Env, uid: number, event: string, now: number, source = 
   if (eventsOn(env)) await bumpStmt(env, uid, event, now, source, n).run();
 }
 
-export interface DailyState { day: string; attemptsAllowed: number; attemptsUsed: number; attemptsLeft: number; best: { score: number; pics: number } | null; rank: number | null; players: number; resetsInMs: number }
+export interface DailyState { day: string; attemptsAllowed: number; attemptsUsed: number; attemptsLeft: number; best: { score: number; floes: number } | null; rank: number | null; players: number; resetsInMs: number }
 
 async function dailyState(env: Env, uid: number, now: number): Promise<DailyState> {
   const day = utcDay(now);
   const used = Number(await env.DB.prepare(`SELECT COUNT(*) AS n FROM runs WHERE user_id = ?1 AND day = ?2 AND mode = 'daily'`).bind(uid, day).first('n') ?? 0);
-  const best = await env.DB.prepare(`SELECT score, pics, at FROM daily_best WHERE day = ?1 AND user_id = ?2`).bind(day, uid).first<{ score: number; pics: number; at: number }>();
+  const best = await env.DB.prepare(`SELECT score, floes, at FROM daily_best WHERE day = ?1 AND user_id = ?2`).bind(day, uid).first<{ score: number; floes: number; at: number }>();
   const players = Number(await env.DB.prepare(`SELECT COUNT(*) AS n FROM daily_best WHERE day = ?1`).bind(day).first('n') ?? 0);
   let rank: number | null = null;
   if (best) {
     const ahead = Number(await env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM daily_best WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND (pics > ?3 OR (pics = ?3 AND at < ?4))))`,
-    ).bind(day, best.score, best.pics, best.at).first('n') ?? 0);
+      `SELECT COUNT(*) AS n FROM daily_best WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND (floes > ?3 OR (floes = ?3 AND at < ?4))))`,
+    ).bind(day, best.score, best.floes, best.at).first('n') ?? 0);
     rank = ahead + 1;
   }
   return {
     day, attemptsAllowed: DAILY_ATTEMPTS, attemptsUsed: used, attemptsLeft: Math.max(0, DAILY_ATTEMPTS - used),
-    best: best ? { score: best.score, pics: best.pics } : null, rank, players,
+    best: best ? { score: best.score, floes: best.floes } : null, rank, players,
     resetsInMs: Date.parse(`${day}T00:00:00Z`) + DAY_MS - now,
   };
 }
 
 function runColumns(r: Result) {
-  return [r.score, r.pics, r.taps, r.cells, r.backs, r.cause,
+  return [r.score, r.floes, r.taps, r.animals, r.crashes, r.cause,
     Math.round((r.ticks / RULES.tickHz) * 1000)];
 }
-const RUN_SET = `score = ?3, pics = ?4, taps = ?5, cells = ?6, backs = ?7, cause = ?8, duration_ms = ?9`;
+const RUN_SET = `score = ?3, floes = ?4, taps = ?5, animals = ?6, crashes = ?7, cause = ?8, duration_ms = ?9`;
 
 // ---- rutas ----------------------------------------------------------------
 
@@ -221,8 +221,8 @@ async function finishDaily(env: Env, u: TgUser, body: Record<string, unknown>, n
     throw new HttpError(status, reason);
   };
 
-  const claim = body.claim as { score: number; pics: number; checksum?: number } | undefined;
-  if (!claim || typeof claim.score !== 'number' || typeof claim.pics !== 'number') return reject(400, 'bad_claim');
+  const claim = body.claim as { score: number; floes: number; checksum?: number } | undefined;
+  if (!claim || typeof claim.score !== 'number' || typeof claim.floes !== 'number') return reject(400, 'bad_claim');
   const out = validate({ seed: t.seed, taps: body.taps }, claim, RULES);
   if (!out.ok) return reject(422, out.reason, out.result);
   const minMs = (out.result.ticks / RULES.tickHz) * 1000 - DURATION_SLACK_MS;
@@ -233,13 +233,13 @@ async function finishDaily(env: Env, u: TgUser, body: Record<string, unknown>, n
     env.DB.prepare(`UPDATE runs SET status = 'done', clean = 1, wall_ms = ?10, updated_at = ?11, ${RUN_SET} WHERE id = ?1 AND user_id = ?2`)
       .bind(t.nonce, u.id, ...runColumns(r), now - t.iat, now),
   ];
-  const prev = await env.DB.prepare(`SELECT score, pics FROM daily_best WHERE day = ?1 AND user_id = ?2`).bind(t.day, u.id).first<{ score: number; pics: number }>();
+  const prev = await env.DB.prepare(`SELECT score, floes FROM daily_best WHERE day = ?1 AND user_id = ?2`).bind(t.day, u.id).first<{ score: number; floes: number }>();
   const improved = !prev || compareResults(r, prev) < 0;
   if (improved) {
     stmts.push(env.DB.prepare(
-      `INSERT INTO daily_best (day, user_id, score, pics, run_id, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-       ON CONFLICT(day, user_id) DO UPDATE SET score = ?3, pics = ?4, run_id = ?5, at = ?6`,
-    ).bind(t.day, u.id, r.score, r.pics, t.nonce, now));
+      `INSERT INTO daily_best (day, user_id, score, floes, run_id, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+       ON CONFLICT(day, user_id) DO UPDATE SET score = ?3, floes = ?4, run_id = ?5, at = ?6`,
+    ).bind(t.day, u.id, r.score, r.floes, t.nonce, now));
   }
   if (eventsOn(env)) stmts.push(bumpStmt(env, u.id, 'daily_finish', now));
   await env.DB.batch(stmts);
@@ -256,7 +256,7 @@ async function practice(env: Env, u: TgUser, body: Record<string, unknown>, now:
   const day = utcDay(now);
   const count = Number(await env.DB.prepare(`SELECT COUNT(*) AS n FROM runs WHERE user_id = ?1 AND day = ?2 AND mode = 'practice'`).bind(u.id, day).first('n') ?? 0);
   if (count >= PRACTICE_MAX_PER_DAY) return { ok: true, saved: false };
-  const claim = body.claim as { score: number; pics: number; checksum?: number } | undefined;
+  const claim = body.claim as { score: number; floes: number; checksum?: number } | undefined;
   const out = validate({ seed: body.seed, taps: body.taps }, claim, RULES);
   const wall = Math.max(0, Math.min(3600_000, Math.floor(Number(body.wallMs) || 0)));
   const id = crypto.randomUUID();
@@ -266,7 +266,7 @@ async function practice(env: Env, u: TgUser, body: Record<string, unknown>, now:
     const r = out.ok ? out.result : out.result!;
     stmts.push(env.DB.prepare(
       `INSERT INTO runs (id, user_id, mode, day, seed, rules, started_at, status, reason, clean, wall_ms, updated_at,
-         score, pics, taps, cells, backs, cause, duration_ms)
+         score, floes, taps, animals, crashes, cause, duration_ms)
        VALUES (?1, ?2, 'practice', ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
     ).bind(id, u.id, ...runColumns(r), day, seed, RULES_VERSION, now - wall, out.ok ? 'done' : 'rejected',
       out.ok ? null : out.reason, out.ok ? 1 : 0, wall, now));
@@ -331,7 +331,7 @@ async function stats(req: Request, env: Env, url: URL, path: string, now: number
   if (given.length !== env.STATS_TOKEN.length || given !== env.STATS_TOKEN) throw new HttpError(401, 'bad_token');
   const rows = await REPORTS[m[1]!]!(env, { from: url.searchParams.get('from'), to: url.searchParams.get('to'), today: utcDay(now) });
   if (m[2] === 'json') return { ok: true, rows };
-  return new Response(toCsv(rows), { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="loopix-${m[1]}-${utcDay(now)}.csv"` } });
+  return new Response(toCsv(rows), { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="floe-rush-${m[1]}-${utcDay(now)}.csv"` } });
 }
 
 async function readBody(req: Request): Promise<Record<string, unknown>> {

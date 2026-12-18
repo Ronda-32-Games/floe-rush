@@ -2,12 +2,12 @@
  * Desafío del Daily, parte pura (sin DOM ni Telegram): textos, links y filas de la tabla.
  * Los textos son los del diseño (docs/superpowers/specs/2026-12-17-daily-challenge-design.md).
  */
-/** short name del Mini App en BotFather: crearlo como `loopix` (ver README) */
-export const GAME_LINK = 'https://t.me/ronda32games_bot/loopix';
-export const PAGES = 'https://ronda-32-games.github.io/loopix/';
+/** short name del Mini App en BotFather: crearlo como `floerush` (ver README) */
+export const GAME_LINK = 'https://t.me/ronda32games_bot/floerush';
+export const PAGES = 'https://ronda-32-games.github.io/floe-rush/';
 export const STORY_IMAGE = `${PAGES}share-story.jpg`;
 
-export interface BoardRow { name: string; score: number; pics: number; me: boolean }
+export interface BoardRow { name: string; score: number; floes: number; me: boolean }
 /** group: ranking del grupo desde el que se abrió el juego; null fuera de un grupo. */
 export interface Boards { friends: BoardRow[]; world: BoardRow[]; group?: BoardRow[] | null; friendRank: number | null }
 
@@ -21,7 +21,7 @@ export function gameLink(code?: string): string {
 }
 
 export function cardText(name: string, score: number): string {
-  return `${name} scored ${score} points in today's Loopix. Can you beat it?`;
+  return `${name} scored ${score} points in today's Floe Rush. Can you beat it?`;
 }
 
 export function bannerText(name: string, score: number | null): string {
@@ -30,7 +30,7 @@ export function bannerText(name: string, score: number | null): string {
 
 /** Texto de la historia: lleva el link escrito porque widget_link es solo para Premium. */
 export function storyText(score: number): string {
-  return `I scored ${score} points in today's Loopix. Can you beat it? ${GAME_LINK.replace('https://', '')}`;
+  return `I scored ${score} points in today's Floe Rush. Can you beat it? ${GAME_LINK.replace('https://', '')}`;
 }
 
 /** Rechaza con 'timeout' si p no termina en ms (para no dejar al jugador esperando). */

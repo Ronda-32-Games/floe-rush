@@ -1,9 +1,9 @@
-# Loopix
+# Floe Rush
 
 Cuarto juego de Ronda 32: un puzzle de cinta transportadora para una mano. TypeScript web, canvas, sin motor (DEC-059), con el molde de Orbit Hop y Slice Stack. Mini App de Telegram que sale de @ronda32games_bot.
 
-- Juego: `https://ronda-32-games.github.io/loopix/` (cuando se publique)
-- Brief aprobado: `docs/briefs/2026-12-17-loopix-new-game.md`. Tendencia de origen: los puzzles de cinta ("flow") de 2026; mecánica propia, dibujos y nombre originales.
+- Juego: `https://ronda-32-games.github.io/floe-rush/` (cuando se publique)
+- Brief aprobado: `docs/briefs/2026-12-17-floe-rush-new-game.md`. Tendencia de origen: los puzzles de cinta ("flow") de 2026; mecánica propia, dibujos y nombre originales.
 - Parámetros en `src/rules/config.json`; dibujos en `src/rules/pictures.ts`.
 
 ## Cómo se juega
@@ -39,7 +39,7 @@ tools/        build, bot de pruebas y partidas de referencia
 npm install
 npm test            # reglas, validador, trampas y servidor
 npm run typecheck
-npm run dev         # http://localhost:8036
+npm run dev         # http://localhost:8037
 npm run build       # dist/ para GitHub Pages
 npm run golden      # regenerar partidas de referencia (solo si cambian las reglas)
 ```
@@ -55,7 +55,7 @@ npm run golden      # regenerar partidas de referencia (solo si cambian las regl
 
 ## Servidor (Daily y tracking)
 
-Cloudflare Worker `loopix-api` + D1 `loopix` (`src/server`, `migrations/`). Mismas rutas que Orbit Hop:
+Cloudflare Worker `floe-rush-api` + D1 `floerush` (`src/server`, `migrations/`). Mismas rutas que Orbit Hop:
 
 | Ruta | Qué hace |
 | --- | --- |
@@ -79,9 +79,9 @@ Igual que Orbit Hop: **Challenge friends** manda una tarjeta con foto y ▶ Play
 
 ## Para publicarlo (falta, nada de esto está hecho)
 
-1. Crear el repo `Ronda-32-Games/loopix` en GitHub y subir esta rama; activar Pages con GitHub Actions.
-2. En BotFather, crear el Mini App de @ronda32games_bot con short name **`loopix`** y la dirección de Pages. Si se elige otro nombre, cambiar `GAME_LINK` en `src/client/challenge.ts` y `src/server/bot.ts`.
-3. Crear la base D1 `loopix`, aplicar `migrations/`, publicar el Worker y cargar los secretos `BOT_TOKEN`, `TOKEN_SECRET`, `DAILY_SECRET` y `STATS_TOKEN` (como se hizo con Orbit Hop desde la PC, o con el secreto `CLOUDFLARE_API_TOKEN` en el repo para que lo haga el workflow).
+1. Crear el repo `Ronda-32-Games/floe-rush` en GitHub y subir esta rama; activar Pages con GitHub Actions.
+2. En BotFather, crear el Mini App de @ronda32games_bot con short name **`floerush`** y la dirección de Pages. Si se elige otro nombre, cambiar `GAME_LINK` en `src/client/challenge.ts` y `src/server/bot.ts`.
+3. Crear la base D1 `floerush`, aplicar `migrations/`, publicar el Worker y cargar los secretos `BOT_TOKEN`, `TOKEN_SECRET`, `DAILY_SECRET` y `STATS_TOKEN` (como se hizo con Orbit Hop desde la PC, o con el secreto `CLOUDFLARE_API_TOKEN` en el repo para que lo haga el workflow).
 
 ## Sonido
 
