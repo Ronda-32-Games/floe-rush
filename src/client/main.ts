@@ -56,11 +56,16 @@ function newSeed(): number {
   return a[0]!;
 }
 
+/** show a big GO! on the next real start (right after the demo) */
+let goNext = false;
+
 function begin(seed: number) {
   s = newGame(seed, rules, true);
   taps = []; pendingCell = null; combo.n = 0; acc = START_ACC(DT); last = performance.now();
   fpsMin = 999; fps = 0; frameStats.reset();
   renderer.reset(s);
+  renderer.demo = false;
+  if (goNext) { goNext = false; renderer.go(); }
   startedAt = Date.now();
   phase = 'playing';
   sound.setMode('play');
@@ -120,6 +125,7 @@ function maybeTutorial(next: () => void, force = false): boolean {
   afterTut = next;
   s = tut.s;
   renderer.reset(s);
+  renderer.demo = true;
   acc = START_ACC(DT); last = performance.now();
   phase = 'tutorial';
   show(null);
@@ -140,10 +146,10 @@ function endTutorial(skipped: boolean) {
   }
   const next = afterTut;
   afterTut = null;
-  if (next) next(); else { phase = 'menu'; show('menu'); }
+  if (next) { goNext = true; next(); } else { phase = 'menu'; show('menu'); }
 }
 
-const TUT = { cap: $('tut-cap'), finger: $('tut-finger') };
+const TUT = { cap: $('tut-cap'), finger: $('tut-finger'), go: $('tut-go') };
 function tutorialFrame() {
   const t = tut!;
   TUT.cap.textContent = t.caption;
@@ -152,6 +158,8 @@ function tutorialFrame() {
   TUT.finger.classList.toggle('press', soon || t.tapFlash > 0);
   TUT.finger.classList.toggle('flash', t.tapFlash > 0);
   TUT.finger.hidden = t.done;
+  TUT.go.textContent = t.done ? 'Play!' : 'Skip demo';
+  TUT.go.classList.toggle('ready', t.done);
   const at = renderer.screenOf(t.s, t.next.x, t.next.y);
   TUT.finger.style.left = `${at.x}px`;
   TUT.finger.style.top = `${at.y}px`;
@@ -232,13 +240,14 @@ function pressCell(c: { x: number; y: number } | null) {
 }
 
 function onPress(e: Event, cell: { x: number; y: number } | null = null) {
-  if (phase === 'tutorial') { e.preventDefault(); endTutorial(!tut?.done); return; }
+  // The demo is not a game: taps on the floe do nothing; only its button leaves it.
+  if (phase === 'tutorial') { e.preventDefault(); return; }
   if (phase === 'playing') { pressCell(cell); e.preventDefault(); }
   else if (phase === 'paused') { phase = 'playing'; sound.setMode('play'); last = performance.now(); acc = START_ACC(DT); show(null); e.preventDefault(); }
 }
 $('c').addEventListener('pointerdown', e => { if (e.isPrimary) onPress(e, renderer.cellAt(e.clientX, e.clientY, s)); });
 $('pause').addEventListener('pointerdown', onPress);
-$('tut').addEventListener('pointerdown', onPress);
+$('tut-go').addEventListener('click', () => { if (phase === 'tutorial') endTutorial(!tut?.done); });
 addEventListener('keydown', e => { if (e.code === 'Space' && phase !== 'playing') onPress(e); });
 
 $('b-practice').onclick = beginPractice;

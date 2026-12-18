@@ -39,3 +39,4 @@ Branch: `feat/floe-rush` (new local repo `floe-rush`, no remote). Delivery: `ask
 - L6: Ignacio-only before publishing: GitHub repo Ronda-32-Games/floe-rush, BOT_TOKEN + STATS_TOKEN secrets, BotFather short name `floerush`.
 - L7 (2026-12-17, Ignacio): "va my bien este, metamos más bichos grandes tipo oso polar, alguna ballena y así...  para que sean diferente sfoormas... de musica ponele algo más frio diferente Ya despues de esto se puede armar repo que este va a entrar"
 - L8: rules fr-rules-2; generator rewritten without Sets (replay 1.9 ms); 74/74 tests.
+- L9 (2026-12-18, Ignacio): "ka ,mientra sal juego fijate que ota vez juego  la primera como que se reseea y arranca". Cause: the first game is the ghost demo; any tap on the floe skipped it and loaded a different floe. Fix: taps on the demo do nothing, a Skip demo / Play! button leaves it, a big GO! marks the real start, no tap hint during the demo.

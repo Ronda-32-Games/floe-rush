@@ -44,6 +44,8 @@ export class Renderer {
   private shake = 0;
   /** penguin that hops before the first tap */
   private hint: number | null = null;
+  /** true while the ghost demo plays (it has its own finger, so no hint) */
+  demo = false;
 
   constructor(private cv: HTMLCanvasElement) {
     this.ctx = cv.getContext('2d', { alpha: false })!;
@@ -66,6 +68,11 @@ export class Renderer {
   reset(_s: GameState) {
     this.dives = []; this.bonks.clear(); this.drops = []; this.rings = []; this.floaters = [];
     this.floeIn = 1; this.shake = 0; this.hint = null;
+  }
+
+  /** Big "GO!" when the real game starts right after the demo. */
+  go() {
+    this.floaters.push({ x: 360, y: FLOE.top + FLOE.size / 2, txt: 'GO!', life: 1, c: LOOK.primary, size: 120 });
   }
 
   /** Floe cell under a screen point, or null. */
@@ -173,7 +180,7 @@ export class Renderer {
       c.beginPath(); c.moveTo(g.x0 + 6, g.y0 + i * g.cell); c.lineTo(g.x0 + w - 6, g.y0 + i * g.cell); c.stroke();
     }
     // the hopping hint penguin before the first tap
-    if (s.taps === 0 && !s.ended) {
+    if (s.taps === 0 && !s.ended && !this.demo) {
       if (this.hint === null || !s.pieces.some(p => p.id === this.hint)) {
         const free = s.pieces.filter(p => p.kind === 'penguin' && !blockedAt(s, p));
         this.hint = free.length ? free[Math.floor(free.length / 2)]!.id : null;

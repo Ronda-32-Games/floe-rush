@@ -4,7 +4,8 @@
  *   1. taps a penguin with a clear path: it dives;
  *   2. taps a blocked one: bonk, -3 s;
  *   3. taps another free one.
- * Any tap skips it and starts the game. It does not come back (kept on the phone and the
+ * Taps on the floe do nothing (it is a demo, not a game); its button skips it, and
+ * reads "Play!" when the demo is over. It does not come back (kept on the phone and the
  * server), except with ?tutorial or startapp=tutorial.
  *
  * The taps are found by simulating, so the tutorial keeps working when the rules change.
@@ -82,7 +83,7 @@ export class TutorialRun {
     const prev = this.plan.steps[this.i - 1];
     if (nx && prev && nx.tick - s.tick === 60 && nx.tick - prev.tick > 90) this.caption = nx.caption;
     this.nextTapIn = nx ? ((nx.tick - s.tick) * 1000) / s.rules.tickHz : null;
-    if (!nx && s.tick >= this.plan.endTick) { this.done = true; this.caption = 'Your turn! Tap to start.'; }
+    if (!nx && s.tick >= this.plan.endTick) { this.done = true; this.caption = 'Your turn! Press Play.'; }
   }
 }
 
