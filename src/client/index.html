@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Loopix</title>
+<meta name="theme-color" content="#FFF1CF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Silkscreen&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--fondo:#FFF1CF;--panel:#FFFFFF;--papel:#3A2747;--menta:#19B8A8;--verde:#FF4F9A;--oro:#FF9A2E;--coral:#F0435A;--title:"Silkscreen",ui-monospace,monospace;--sans:"Nunito","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--fondo);color:var(--papel);font-family:var(--sans);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 0;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
+#h-sc{font-family:var(--title);font-size:56px;line-height:1;color:var(--papel);text-shadow:0 3px 0 #fff}
+#h-st{margin-top:4px;font-family:var(--title);font-size:20px;letter-spacing:.06em;color:var(--menta);min-height:1.2em}
+#h-st.hurry{color:var(--coral);animation:hurry .5s ease-in-out infinite alternate}
+@keyframes hurry{to{transform:scale(1.15)}}
+#ms{position:fixed;left:0;right:0;bottom:0;padding:6px 16px calc(env(safe-area-inset-bottom,0px) + 6px);font:10px var(--mono);opacity:.85;display:flex;flex-wrap:wrap;gap:4px 12px;pointer-events:none;color:#fff;background:rgba(58,39,71,.7)}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px;text-align:center;background:rgba(255,241,207,.92)}
+.ov h1{margin:0;font-family:var(--title);font-weight:400;font-size:64px;line-height:1;letter-spacing:.02em;color:var(--verde);text-shadow:4px 4px 0 var(--papel)}
+.ov p{margin:0;max-width:34ch;line-height:1.5;font-size:14px}
+.ov .big{font-family:var(--title);font-size:52px;color:var(--verde);text-shadow:3px 3px 0 var(--papel)}
+.hint{font-size:13px;font-weight:700;letter-spacing:.08em;opacity:.75;text-transform:uppercase}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{font-family:var(--sans);font-size:17px;font-weight:900;letter-spacing:.04em;background:var(--verde);color:#fff;border:3px solid var(--papel);border-radius:999px;padding:13px 26px;cursor:pointer;min-width:132px;box-shadow:0 5px 0 var(--papel)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--papel)}
+button.alt{background:var(--panel);color:var(--papel)}
+button:disabled{opacity:.35}
+button:focus-visible{outline:2px solid var(--menta);outline-offset:3px}
+#selftest pre{text-align:left;font:11px/1.6 var(--mono);max-width:100%;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+[hidden]{display:none!important}
+.links{display:flex;gap:18px;justify-content:center;font-size:12px;opacity:.65;margin-top:8px}
+.links a{color:var(--papel)}
+#m-daily{color:var(--menta);font-weight:700}
+#m-banner{color:var(--oro);font-weight:800}
+#b-daily.hot{box-shadow:0 0 0 3px var(--oro)}
+.board{width:min(320px,100%)}
+.tabs{display:flex;gap:6px;justify-content:center}
+button.tab{min-width:0;padding:5px 14px;font-size:12px;background:var(--panel);color:var(--papel);box-shadow:0 3px 0 var(--papel);border-width:2px}
+button.tab.on{background:var(--menta);color:#fff}
+.board pre{margin:8px 0 0;background:var(--panel);border:2px solid var(--papel);border-radius:14px;padding:8px 12px;font:12px/1.6 var(--mono);text-align:left;display:inline-block;white-space:pre;max-height:28vh;overflow-y:auto;touch-action:pan-y}
+#r-story{font-size:13px;color:var(--papel);opacity:.8}
+#r-channel{display:block;margin-top:14px;font-size:13px;color:var(--menta)}
+#tut{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 18vh);text-align:center}
+#tut .tag{font-size:10px;letter-spacing:.14em;opacity:.6;font-weight:700}
+#tut-cap{margin:0 0 auto;padding:10px 14px;max-width:30ch;font-size:18px;font-weight:900;line-height:1.35;min-height:3em;color:var(--papel);background:rgba(255,255,255,.92);border:3px solid var(--papel);border-radius:16px}
+#tut-finger{width:64px;height:64px;border-radius:50%;border:3px dashed var(--papel);display:grid;place-items:center;transition:transform .15s,border-color .15s;opacity:.85}
+#tut-finger i{width:26px;height:26px;border-radius:50%;background:rgba(58,39,71,.35);transition:transform .15s,background .15s}
+#tut-finger.press{transform:scale(.88);border-color:var(--menta)}
+#tut-finger.press i{transform:scale(.8);background:var(--menta)}
+#tut-finger.flash{box-shadow:0 0 0 14px rgba(255,79,154,.2),0 0 24px rgba(255,79,154,.6)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="h-sc">0</div><div id="h-st"></div></div>
+<div id="ms" hidden></div>
+
+<div id="menu" class="ov">
+  <h1>LOOPIX</h1>
+  <p class="hint">Tap a column · its shooter rides the belt · clear the picture</p>
+  <p id="m-banner" hidden></p>
+  <div class="row"><button id="b-daily" type="button">Daily</button><button id="b-practice" type="button">Practice</button></div>
+  <p id="m-daily"></p>
+  <p id="m-note"></p>
+  <div id="m-board" class="board" hidden><div class="tabs"><button type="button" class="tab" data-t="group" hidden>Group</button><button type="button" class="tab" data-t="friends">Friends</button><button type="button" class="tab" data-t="world">World</button></div><pre class="lines"></pre></div>
+  <p class="links"><a id="l-sound" href="#">Sound: on</a><a id="l-alerts" href="#" hidden>Alerts: on</a><a id="l-privacy" href="privacy.html">Privacy</a></p>
+</div>
+
+<div id="tut" hidden>
+  <div class="tag">HOW TO PLAY · TAP ANYWHERE TO SKIP</div>
+  <p id="tut-cap"></p>
+  <div id="tut-finger"><i></i></div>
+</div>
+
+<div id="pause" class="ov" hidden><h1>Paused</h1><p>Tap to keep playing.</p></div>
+
+<div id="result" class="ov" hidden>
+  <p id="r-mode"></p>
+  <div class="big" id="r-score"></div>
+  <p id="r-line"></p>
+  <p id="r-best"></p>
+  <div class="row"><button id="b-again" type="button">Play again</button><button id="b-challenge" type="button" hidden>Challenge friends</button><button id="b-menu" type="button" class="alt">Menu</button></div>
+  <a id="r-story" href="#" hidden>Share to story</a>
+  <a id="r-channel" href="https://t.me/ronda32g">Join our channel: daily challenge &amp; top scores</a>
+  <div id="r-board" class="board" hidden><div class="tabs"><button type="button" class="tab" data-t="group" hidden>Group</button><button type="button" class="tab" data-t="friends">Friends</button><button type="button" class="tab" data-t="world">World</button></div><pre class="lines"></pre></div>
+</div>
+
+<div id="selftest" class="ov" hidden><h1>Self-test</h1><pre id="st-out"></pre><button id="b-st-close" type="button">Close</button></div>
+
+<script type="module" src="./game.js"></script>
+</body>
+</html>
