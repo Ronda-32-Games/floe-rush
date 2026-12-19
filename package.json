@@ -13,9 +13,12 @@
     "golden": "node --import tsx tools/golden.ts"
   },
   "devDependencies": {
+    "@types/node": "^24.0.0",
     "esbuild": "^0.28.0",
     "tsx": "^4.20.0",
-    "typescript": "^6.0.0",
-    "@types/node": "^24.0.0"
+    "typescript": "^6.0.0"
+  },
+  "dependencies": {
+    "zzfx": "^1.4.0"
   }
 }

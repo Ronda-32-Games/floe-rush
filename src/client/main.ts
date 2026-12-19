@@ -10,6 +10,7 @@ import { makeTracker } from './track.ts';
 import { makeSocial } from './social.ts';
 import { Renderer } from './render.ts';
 import { runSelftest } from './selftest.ts';
+import { showSfxLab } from './sfxlab.ts';
 import { Sound } from './audio.ts';
 import { cuesFor, musicIntensity } from './cues.ts';
 import { planTutorial, type TutorialPlan, TutorialRun } from './tutorial.ts';
@@ -290,7 +291,8 @@ function unlockSound() {
 document.addEventListener('pointerdown', unlockSound, { capture: true });
 document.addEventListener('click', (e) => {
   unlockSound();
-  if ((e.target as HTMLElement | null)?.closest('button, .links a')) sound.click();
+  const el = e.target as HTMLElement | null;
+  if (el?.closest('button, .links a') && !el.closest('#sfxlab')) sound.click();
 }, { capture: true });
 const soundLink = $('l-sound');
 const soundLabel = () => { soundLink.textContent = `Sound: ${sound.enabled ? 'on' : 'off'}`; };
@@ -399,4 +401,5 @@ if (mode.selftest) {
 } else {
   show('menu');
 }
+if (new URLSearchParams(location.search).has('sfxlab')) showSfxLab(sound);
 requestAnimationFrame(frame);

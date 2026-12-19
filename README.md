@@ -51,6 +51,8 @@ npm run golden      # regenerar partidas de referencia (solo si cambian las regl
 | `?seed=32` | `startapp=test_seed32` | torre fija, sin récord |
 | `?tutorial` | `startapp=tutorial` | muestra el tutorial aunque ya se haya visto |
 | `?selftest` | `startapp=selftest` | rehace 6 partidas de referencia en el motor del teléfono y dice PASS o FAIL |
+| `?sfxlab` | — | pantalla para comparar cada efecto: clásico (Web Audio) contra ZzFX |
+| `?sfx=classic` | — | juega con los efectos clásicos en vez de ZzFX |
 
 ## Servidor (Daily y tracking)
 
@@ -84,4 +86,4 @@ Igual que Orbit Hop: **Challenge friends** manda una tarjeta con foto y ▶ Play
 
 ## Sonido
 
-Efectos y música sintetizados con Web Audio (`src/client/audio.ts`), sin archivos. Qué suena con cada evento está en `src/client/cues.ts`: "swish" + chapuzón al tirarse (la nota sube con cada salto seguido sin chocar), "bonk" al chocar y marimba + chapuzón al vaciar un témpano. La música (fría: La menor con campanas de vidrio, 100 BPM) queda en la parte intensa en los últimos 15 segundos. El botón "Sound" del menú la apaga.
+Efectos y música sintetizados en el navegador (`src/client/audio.ts`), sin archivos. Los efectos se generan con [ZzFX](https://github.com/KilledByAPixel/ZzFX) (MIT), que se carga recién con el primer toque y suena por nuestra cadena de audio (silencio y limitador); si no carga, quedan los efectos clásicos de Web Audio. La música es siempre nuestra. Qué suena con cada evento está en `src/client/cues.ts`: "swish" + chapuzón al tirarse (la nota sube con cada salto seguido sin chocar), "bonk" al chocar y marimba + chapuzón al vaciar un témpano. La música (fría: La menor con campanas de vidrio, 100 BPM) queda en la parte intensa en los últimos 15 segundos. El botón "Sound" del menú la apaga.
