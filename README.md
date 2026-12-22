@@ -74,7 +74,7 @@ Cloudflare Worker `floe-rush-api` + D1 `floerush` (`src/server`, `migrations/`).
 
 Informes: `overview`, `retention`, `funnel`, `scores` (partidas por tramo de 1000 puntos), `design` (puntaje, témpanos, animales, choques, duración), `sources`, `runs`, `players`. Tablero: `stats.html`. Privacidad: `privacy.html`.
 
-Versión web: fuera de Telegram, el resultado muestra **Beat your friends in Telegram**. Para saber de qué canal viene cada jugador, compartir la página con `?from=<canal>` (por ejemplo `?from=reddit`): llega a `sources` como `web-reddit`. Solo se cuentan los que pasan a Telegram.
+Versión web: fuera de Telegram, el menú muestra **Play the Daily in Telegram** (el botón Daily también lo abre) y el resultado, **Beat your friends in Telegram**. Para saber de qué canal viene cada jugador, compartir la página con `?from=<canal>` (por ejemplo `?from=reddit`): llega a `sources` como `web-reddit`. Solo se cuentan los que pasan a Telegram.
 
 ## Desafío del Daily
 
