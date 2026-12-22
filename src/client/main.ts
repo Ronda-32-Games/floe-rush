@@ -16,6 +16,7 @@ import { cuesFor, musicIntensity } from './cues.ts';
 import { planTutorial, type TutorialPlan, TutorialRun } from './tutorial.ts';
 import { advance, START_ACC } from './clock.ts';
 import { FrameStats, gpuName } from './framestats.ts';
+import { webLink } from './challenge.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -282,6 +283,13 @@ $('r-channel').onclick = (e) => {
   const w = tg();
   if (w?.openTelegramLink) w.openTelegramLink(CHANNEL_URL); else open(CHANNEL_URL, '_blank');
 };
+// ---- browser version: one way out of the result, into Telegram --------------
+if (!tg()?.initData) {
+  const a = $<HTMLAnchorElement>('r-telegram');
+  a.href = webLink(location.search);
+  a.hidden = false;
+  $('r-channel').hidden = true;
+}
 // ---- sonido -------------------------------------------------------------
 // Browsers only start audio after a tap: unlock on the first one, then music starts.
 function unlockSound() {

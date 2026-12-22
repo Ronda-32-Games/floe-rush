@@ -30,6 +30,7 @@ html,body{margin:0;height:100%;background:var(--fondo);color:var(--papel);font-f
 button{font-family:var(--sans);font-size:17px;font-weight:900;letter-spacing:.04em;background:var(--verde);color:#fff;border:3px solid var(--papel);border-top:7px solid #fff;border-radius:18px;padding:11px 26px 13px;cursor:pointer;min-width:132px;box-shadow:0 5px 0 var(--papel)}
 button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--papel)}
 button.alt{background:var(--panel);color:var(--papel)}
+a.btn{display:inline-block;margin-top:6px;font-size:17px;font-weight:900;letter-spacing:.04em;background:var(--menta);color:#fff;border:3px solid var(--papel);border-radius:18px;padding:12px 24px;text-decoration:none;box-shadow:0 5px 0 var(--papel)}
 button:disabled{opacity:.35}
 button:focus-visible{outline:2px solid var(--menta);outline-offset:3px}
 #selftest pre{text-align:left;font:11px/1.6 var(--mono);max-width:100%;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
@@ -105,6 +106,7 @@ button.tab.on{background:var(--menta);color:#fff}
   <div id="r-line" class="stats"></div>
   <p id="r-best"></p>
   <div class="row"><button id="b-again" type="button">Play again</button><button id="b-challenge" type="button" hidden>Challenge friends</button><button id="b-menu" type="button" class="alt">Menu</button></div>
+  <a id="r-telegram" class="btn" href="https://t.me/ronda32games_bot/floerush" target="_blank" rel="noopener" hidden>Beat your friends in Telegram</a>
   <a id="r-story" href="#" hidden>Share to story</a>
   <a id="r-channel" href="https://t.me/ronda32g">Join our channel: daily challenge &amp; top scores</a>
   <div id="r-board" class="board" hidden><div class="tabs"><button type="button" class="tab" data-t="group" hidden>Group</button><button type="button" class="tab" data-t="friends">Friends</button><button type="button" class="tab" data-t="world">World</button></div><div class="lines"></div></div>

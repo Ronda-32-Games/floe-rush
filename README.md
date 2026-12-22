@@ -74,6 +74,8 @@ Cloudflare Worker `floe-rush-api` + D1 `floerush` (`src/server`, `migrations/`).
 
 Informes: `overview`, `retention`, `funnel`, `scores` (partidas por tramo de 1000 puntos), `design` (puntaje, témpanos, animales, choques, duración), `sources`, `runs`, `players`. Tablero: `stats.html`. Privacidad: `privacy.html`.
 
+Versión web: fuera de Telegram, el resultado muestra **Beat your friends in Telegram**. Para saber de qué canal viene cada jugador, compartir la página con `?from=<canal>` (por ejemplo `?from=reddit`): llega a `sources` como `web-reddit`. Solo se cuentan los que pasan a Telegram.
+
 ## Desafío del Daily
 
 Igual que Orbit Hop: **Challenge friends** manda una tarjeta con foto y ▶ Play a `startapp=c_<código>`; quien la abre queda amigo; los del mismo grupo también cuentan. Cuando alguien mejora su Daily, el bot avisa a cada amigo que quedó atrás (máximo 40). Imágenes: `src/client/pages/share-card.jpg` (640×360) y `share-story.jpg` (1080×1920).

@@ -20,6 +20,15 @@ export function gameLink(code?: string): string {
   return code ? `${GAME_LINK}?startapp=c_${code}` : GAME_LINK;
 }
 
+/**
+ * Link from the browser version to Telegram. `?from=<channel>` in the page address travels as
+ * startapp=web-<channel>, so the `sources` report shows which channel each player came from.
+ */
+export function webLink(search: string): string {
+  const from = (new URLSearchParams(search).get('from') ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20);
+  return `${GAME_LINK}?startapp=web${from ? `-${from}` : ''}`;
+}
+
 export function cardText(name: string, score: number): string {
   return `${name} scored ${score} points in today's Floe Rush. Can you beat it?`;
 }
